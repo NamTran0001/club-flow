@@ -198,9 +198,25 @@ function campaignName(id) {
 function positionName(campaignId, positionId) {
   return positionOf(campaignById(campaignId), positionId)?.name || '';
 }
+function confirmedInterviewFor(app) {
+  const schedule = scheduleFor(app.campaignId);
+  if (schedule?.status !== 'CONFIRMED') return null;
+  const entry = schedule.entries.find((item) =>
+    item.applicationId === app.id && ['CONFIRMED', 'COMPLETED'].includes(item.status)
+  );
+  if (!entry) return null;
+  return {
+    id: entry.id,
+    status: entry.status,
+    startTime: entry.startTime,
+    endTime: entry.endTime,
+    room: entry.room,
+  };
+}
 function applicationSummary(app) {
   return {
     id: app.id,
+    applicationCode: applicationCode(app),
     campaignId: app.campaignId,
     campaignName: campaignName(app.campaignId),
     positionId: app.positionId,
@@ -210,11 +226,13 @@ function applicationSummary(app) {
     email: app.email,
     status: app.status,
     submittedAt: app.submittedAt,
+    interview: confirmedInterviewFor(app),
   };
 }
 function applicationDetails(app, includeNotes) {
   const data = {
     id: app.id,
+    applicationCode: applicationCode(app),
     campaignId: app.campaignId,
     campaignName: campaignName(app.campaignId),
     positionId: app.positionId,
@@ -229,6 +247,7 @@ function applicationDetails(app, includeNotes) {
     motivationStatement: app.motivationStatement,
     status: app.status,
     submittedAt: app.submittedAt,
+    interview: confirmedInterviewFor(app),
   };
   if (includeNotes) data.internalNotes = app.internalNotes || '';
   return data;
