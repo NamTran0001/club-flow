@@ -310,6 +310,18 @@ function applicantBusy(applicationId, start, end, exceptId) {
     );
   });
 }
+function applicantAvailable(app, start, end) {
+  return (app.availabilitySlotIds || []).some((id) => {
+    const slot = db.slots.find((item) => item.id === id && item.campaignId === app.campaignId);
+    return slot && Date.parse(slot.startTime) <= Date.parse(start) && Date.parse(end) <= Date.parse(slot.endTime);
+  });
+}
+function interviewerAvailable(interviewerId, campaignId, start, end) {
+  return db.interviewers[interviewerId]?.availability.some((slot) =>
+    slot.campaignId === campaignId && slot.isAvailable &&
+    Date.parse(slot.startTime) <= Date.parse(start) && Date.parse(end) <= Date.parse(slot.endTime)
+  );
+}
 function recomputeSchedule(schedule) {
   if (schedule.status === 'CONFIRMED') {
     for (const entry of schedule.entries) entry.status = 'CONFIRMED';
@@ -741,6 +753,14 @@ async function handleSubmitApplication(req, res) {
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
   const position = positionOf(campaign, fields.positionId);
   if (!position) return fail(res, 404, 'POSITION_NOT_FOUND', 'Position not found');
+  let selectedSlots;
+  try { selectedSlots = JSON.parse(fields.availabilitySlotIds); } catch { selectedSlots = null; }
+  if (!Array.isArray(selectedSlots) || !selectedSlots.length ||
+      selectedSlots.some((id) => !db.slots.some((slot) => slot.id === id && slot.campaignId === campaign.id))) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'Invalid availability slots', {
+      availabilitySlotIds: 'Choose at least one slot from this campaign',
+    });
+  }
   if (campaign.status !== 'OPEN') {
     return fail(res, 409, 'CAMPAIGN_CLOSED', 'The campaign is not accepting applications');
   }
@@ -781,6 +801,7 @@ async function handleSubmitApplication(req, res) {
     cvSizeBytes: cv.data.length,
     motivationStatement: fields.motivationStatement,
     status: 'PENDING',
+    availabilitySlotIds: selectedSlots,
     submittedAt: now(),
     internalNotes: '',
   };
@@ -1273,6 +1294,14 @@ async function handlePatchEntry(req, res, entryId) {
       startTime: 'Must be on the campaign interview date',
     });
   }
+  const application = applicationById(entry.applicationId);
+  const selectedInterviewerId = body.interviewerId || entry.interviewer?.id;
+  if (!applicantAvailable(application, start, end)) {
+    return fail(res, 409, 'NO_AVAILABLE_SLOT', 'The applicant is not available at this time');
+  }
+  if (selectedInterviewerId && !interviewerAvailable(selectedInterviewerId, schedule.campaignId, start, end)) {
+    return fail(res, 409, 'NO_AVAILABLE_SLOT', 'The interviewer is not available at this time');
+  }
   if (body.interviewerId) {
     const interviewer = db.interviewers[body.interviewerId];
     if (!interviewer) return fail(res, 404, 'INTERVIEWER_NOT_FOUND', 'Interviewer not found');
@@ -1307,8 +1336,11 @@ function handleResolveEntry(req, res, entryId) {
     return fail(res, 409, 'NO_AVAILABLE_SLOT', 'No interviewer or room is assigned');
   }
   const candidates = slotTimes(schedule);
+  const application = applicationById(entry.applicationId);
   for (const [start, end] of candidates) {
     if (
+      applicantAvailable(application, start, end) &&
+      interviewerAvailable(interviewerId, schedule.campaignId, start, end) &&
       !applicantBusy(entry.applicationId, start, end, entry.id) &&
       !interviewerBusy(interviewerId, start, end, entry.id) &&
       !roomBusy(roomId, start, end, entry.id)
@@ -1367,6 +1399,13 @@ async function handleAssignEntry(req, res, campaignId) {
     return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
       endTime: 'Must be after startTime',
     });
+  }
+  if (app.campaignId !== campaignId) {
+    return fail(res, 404, 'APPLICATION_NOT_FOUND', 'Application does not belong to this campaign');
+  }
+  if (!applicantAvailable(app, body.startTime, body.endTime) ||
+      !interviewerAvailable(interviewer.id, campaignId, body.startTime, body.endTime)) {
+    return fail(res, 409, 'NO_AVAILABLE_SLOT', 'Applicant and interviewer must both be available');
   }
   if (
     applicantBusy(app.id, body.startTime, body.endTime) ||
