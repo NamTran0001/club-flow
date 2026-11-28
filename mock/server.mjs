@@ -1121,7 +1121,7 @@ function handleMyInterviews(req, res, url) {
   const dateFilter = url.searchParams.get('date');
   const items = allEntries().filter((entry) => {
     if (entry.interviewer?.id !== user.id) return false;
-    if (entry.status !== 'CONFIRMED') return false;
+    if (entry.status !== 'CONFIRMED' && entry.status !== 'COMPLETED') return false;
     if (campaignFilter) {
       const schedule = Object.values(db.schedule).find((s) => s.entries.includes(entry));
       if (schedule?.campaignId !== campaignFilter) return false;
@@ -1304,6 +1304,24 @@ function handleResolveEntry(req, res, entryId) {
   return fail(res, 409, 'NO_AVAILABLE_SLOT', 'No valid slot remains');
 }
 
+function handleCompleteEntry(req, res, campaignId, entryId) {
+  const user = requireRole(req, res, ['EXECUTIVE', 'INTERVIEWER']);
+  if (!user) return;
+  const schedule = scheduleFor(campaignId);
+  if (!schedule) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign schedule not found');
+  const entry = schedule.entries.find((item) => item.id === entryId);
+  if (!entry) return fail(res, 404, 'ENTRY_NOT_FOUND', 'Interview not found');
+  if (user.role === 'INTERVIEWER' && entry.interviewer?.id !== user.id) {
+    return fail(res, 403, 'FORBIDDEN', 'You are not assigned to this interview');
+  }
+  if (schedule.status !== 'CONFIRMED') return fail(res, 409, 'SCHEDULE_NOT_CONFIRMED', 'Schedule is not confirmed');
+  if (entry.status === 'COMPLETED') return fail(res, 409, 'INTERVIEW_ALREADY_COMPLETED', 'Interview already completed');
+  if (entry.status !== 'CONFIRMED') return fail(res, 409, 'SCHEDULE_NOT_CONFIRMED', 'Interview is not confirmed');
+  if (Date.parse(entry.endTime) > Date.now()) return fail(res, 409, 'INTERVIEW_NOT_STARTED', 'Interview has not ended');
+  entry.status = 'COMPLETED';
+  return ok(res, entry, { message: 'Interview completed' });
+}
+
 async function handleAssignEntry(req, res, campaignId) {
   const user = requireRole(req, res, ['EXECUTIVE']);
   if (!user) return;
@@ -1441,8 +1459,8 @@ async function handlePutAssessment(req, res, interviewId) {
   if (entry.interviewer?.id !== user.id) {
     return fail(res, 403, 'FORBIDDEN', 'You are not assigned to this interview');
   }
-  if (schedule.status !== 'CONFIRMED') {
-    return fail(res, 409, 'ASSESSMENT_NOT_ALLOWED', 'The interview is not confirmed yet');
+  if (schedule.status !== 'CONFIRMED' || entry.status !== 'COMPLETED') {
+    return fail(res, 409, 'INTERVIEW_NOT_COMPLETED', 'The interview is not completed yet');
   }
   const body = await readJsonBody(req, res);
   if (!body) return;
@@ -1494,6 +1512,23 @@ function resultFor(applicationId) {
   );
 }
 
+function resultEligibility(res, app) {
+  if (app.status !== 'SHORTLISTED') {
+    fail(res, 409, 'APPLICATION_NOT_ELIGIBLE', 'The application is not shortlisted');
+    return false;
+  }
+  const entry = allEntries().find((item) => item.applicationId === app.id && item.status === 'COMPLETED');
+  if (!entry) {
+    fail(res, 409, 'INTERVIEW_NOT_COMPLETED', 'The interview has not been completed');
+    return false;
+  }
+  if (!db.assessments.some((item) => item.interviewId === entry.id && item.applicationId === app.id)) {
+    fail(res, 409, 'ASSESSMENT_NOT_SUBMITTED', 'The assessment has not been submitted');
+    return false;
+  }
+  return true;
+}
+
 function handleGetResult(req, res, applicationId) {
   const user = requireUser(req, res);
   if (!user) return;
@@ -1504,6 +1539,9 @@ function handleGetResult(req, res, applicationId) {
   }
   if (user.role === 'INTERVIEWER') {
     return fail(res, 403, 'FORBIDDEN', 'You cannot access final results');
+  }
+  if (user.role === 'APPLICANT' && !db.results[applicationId]?.published) {
+    return ok(res, { applicationId, status: 'PENDING', published: false, decidedAt: null, publishedAt: null });
   }
   return ok(res, resultFor(applicationId));
 }
@@ -1524,6 +1562,7 @@ async function handlePutResult(req, res, applicationId) {
       status: 'Must be PASS or FAIL',
     });
   }
+  if (!resultEligibility(res, app)) return;
   const result = {
     applicationId,
     status: body.status,
@@ -1547,6 +1586,7 @@ function handlePublishResult(req, res, applicationId) {
   if (result.published) {
     return fail(res, 409, 'RESULT_ALREADY_PUBLISHED', 'The result is already published');
   }
+  if (!resultEligibility(res, app)) return;
   result.published = true;
   result.publishedAt = now();
   const notification = {
@@ -1583,7 +1623,7 @@ async function handlePatchNotification(req, res, notificationId) {
   }
   const body = await readJsonBody(req, res);
   if (!body) return;
-  if (typeof body.read !== 'boolean') {
+  if (body.read !== true) {
     return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
       read: 'Must be a boolean',
     });
@@ -1606,6 +1646,17 @@ const routes = [
   ['GET', /^\/api\/campaigns\/([^/]+)\/schedule\/?$/, (req, res, m) => handleGetSchedule(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/generate\/?$/, (req, res, m) => handleGenerateSchedule(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/?$/, (req, res, m) => handleAssignEntry(req, res, decodeURIComponent(m[1]))],
+  ['PATCH', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/?$/, (req, res, m) => {
+    const found = findEntry(decodeURIComponent(m[2]));
+    if (found?.schedule.campaignId !== decodeURIComponent(m[1])) return fail(res, 404, 'ENTRY_NOT_FOUND', 'Schedule entry not found');
+    return handlePatchEntry(req, res, decodeURIComponent(m[2]));
+  }],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/resolve\/?$/, (req, res, m) => {
+    const found = findEntry(decodeURIComponent(m[2]));
+    if (found?.schedule.campaignId !== decodeURIComponent(m[1])) return fail(res, 404, 'ENTRY_NOT_FOUND', 'Schedule entry not found');
+    return handleResolveEntry(req, res, decodeURIComponent(m[2]));
+  }],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/complete\/?$/, (req, res, m) => handleCompleteEntry(req, res, decodeURIComponent(m[1]), decodeURIComponent(m[2]))],
   ['PUT', /^\/api\/campaigns\/([^/]+)\/schedule\/?$/, (req, res, m) => handleSaveSchedule(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/open\/?$/, (req, res, m) => handleOpenCampaign(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/close\/?$/, (req, res, m) => handleCloseCampaign(req, res, decodeURIComponent(m[1]))],
