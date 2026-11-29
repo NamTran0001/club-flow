@@ -109,7 +109,7 @@
         "room": { "id": "room_a", "name": "Phòng A" },
         "startTime": "2025-11-05T09:00:00+07:00",
         "endTime": "2025-11-05T09:20:00+07:00",
-        "status": "CONFIRMED",
+        "status": "COMPLETED",
         "reason": null,
         "conflictWith": [],
         "conflictReason": null

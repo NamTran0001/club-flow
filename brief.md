@@ -1,62 +1,117 @@
-# AI Assistant Prompts (brief.md)
+# AI Assistant Prompts — PA#3 (`brief.md`)
 
-Below are the exact prompts given to our AI assistant in chronological order to build the three ClubFlow prototype screens.
+Below are the prompts given to the AI assistant in chronological order for PA#3 (Executive Core: Shared Layout/States, C3 Campaign Management, C4 Interview Setup, and C7 Application Review).
 
 ---
 
-## Prompt 1 — Initial System & Screen 1 (`index.html` + `styles.css`)
+## Prompt 1 — Shared Layout, Navigation & Data State Components
 
 ```text
-Read AGENTS.md and the ClubFlow final project brief. Build Screen 1 (`index.html` - Create Recruitment Campaign) and the shared stylesheet (`styles.css`) using plain CSS and semantic HTML5.
+Read AGENTS.md, FRONTEND.md, and docs/api/README.md before writing any code.
 
-Constraints to follow strictly:
-1. Stack & Spacing: Use only plain CSS in `styles.css` with custom properties `--space-1` (4px) through `--space-10` (40px). Do not use any magic spacing numbers, `!important`, fixed pixel widths, new dependencies, or JavaScript frameworks. Base body text must be 16px, contrast >= 4.5:1.
-2. Mobile-First & Breakpoints: Start with a 1-column mobile layout that works at 360px with no horizontal scroll, then adapt at `768px` (2-column form grids, 3-column summary) and `1024px` (3-column department/position cards for 1280px screens).
-3. Tap Targets & Semantics: Every standalone link and button must have `min-height: 44px`. Include `<header>`, `<nav>`, `<main>`, and `<footer>`, exactly one `<h1>`, no skipped heading levels, and a visible `<label for="...">` on every input/textarea.
-4. Relative Links & Main Flow: Header nav links must use relative paths (`index.html`, `review.html`, `interview.html`). The campaign form must use `action="review.html" method="get"` with a submit button so it navigates to Screen 2 even with JavaScript disabled.
-5. ClubFlow Content & "Fix these" exclusions:
-   - Club: CLB Công nghệ thông tin — Campaign: Tuyển thành viên CLB Công nghệ thông tin 2026.
-   - Timeline: Opening date `2026-10-15`, Closing date `2026-10-30`.
-   - 3 Departments/Positions (Ban Truyền thông - quota 3, Ban Sự kiện - quota 2, Ban Kỹ thuật - quota 2; total quota = 7), including a long Vietnamese position title ("Phát triển website quản lý hoạt động và hệ thống thông tin câu lạc bộ") to verify text wrapping at 360px.
-   - Do NOT include "verified student credentials" or template footer text ("© 2025 ClubFlow", Privacy Policy, Terms of Service, Support Center).
-6. How done is checked: We will verify the output at 360px, 768px, and 1280px with JavaScript disabled (checking `document.documentElement.scrollWidth > document.documentElement.clientWidth` is `false` and tap targets >= 44px), validate `index.html` for 0 errors in the W3C Nu Html Checker (`validator.w3.org/nu`), and inspect landmarks, heading outline, and input labels in the DevTools Accessibility pane.
+Build the shared application layout and reusable data-state UI components in `client/src/`:
+1. Shared Layout (`AppLayout` with responsive Navbar/Sidebar):
+   - Show navigation links strictly matching the signed-in user's role from `useAuth()` (`EXECUTIVE`, `APPLICANT`, `INTERVIEWER`, or Visitor) and the routes in `FRONTEND.md`.
+   - Use `<header>`, `<nav>`, `<main>`, and `<footer>` landmarks, `<Link>` for navigation, and `<button>` for actions (no template footer text).
+   - Ensure standalone links/buttons are >= 44px tall at 360px and there is zero horizontal scroll at 360px, 768px, and 1280px.
+2. Reusable State Components:
+   - `LoadingState`: accessible loading indicator (`role="status"`).
+   - `ErrorState`: displays the error message and a working `Retry` button (`<button type="button">`).
+   - `EmptyState`: displays a clear empty message so lists never render blank in `MOCK_MODE=empty`.
+
+Constraints:
+- Use only the existing stack in `client/package.json` (React, React Router, bundled Plain CSS). Do NOT add new dependencies.
+- Do NOT edit `docs/api/` or `mock/`.
+- Do NOT hardcode any domain data.
+
+How done is checked:
+- Verify the layout renders cleanly at 360px, 768px, and 1280px with zero horizontal scroll (`document.documentElement.scrollWidth > document.documentElement.clientWidth` is false) and tap targets >= 44px.
+- Verify role-based navigation links match `FRONTEND.md` for `exec`, `studentA`, and `int-content`.
 ```
 
 ---
 
-## Prompt 2 — Screen 2 (`review.html` - Application Review)
+## Prompt 2 — Step C3: Executive Campaign Management (Create, Edit, Preview, Publish)
 
 ```text
-Following AGENTS.md and `styles.css`, build Screen 2 (`review.html` - Application Review) for the same campaign ("Tuyển thành viên CLB Công nghệ thông tin 2026", closing date 30/10/2026).
+Read AGENTS.md, FRONTEND.md, docs/api/README.md, and docs/api/campaigns.md.
 
-Constraints to follow strictly:
-1. Correct Page Title & Stack: The `<title>`, breadcrumb, and `<h1>` must clearly state "Duyệt hồ sơ ứng tuyển" (Application Review) — do NOT copy "Create Recruitment Campaign DRAFT MODE". Use only plain CSS and our `--space-*` scale, with no new dependencies, no JavaScript frameworks, and no `!important`.
-2. Features Required:
-   - Summary statistics cards: 8 Total Applications (from 7 applicants), 2 Pending Review (Chờ duyệt), 5 Shortlisted, 1 Rejected.
-   - Search and filter controls (by name/ID, status, position, and sort order) with explicit `<label for="...">` tags, plus a disabled CSV export button.
-   - Application table with 8 rows (`A01` to `A08`) wrapped in `.table-scroll` (`overflow-x: auto`, `tabindex="0"`, `role="region"`). Student "Nguyễn Minh Anh" submits two separate applications (`A01` for Ban Truyền thông, `A02` for Ban Kỹ thuật). Include a long Vietnamese applicant name (`A08` - "Nguyễn Hoàng Phương Thảo Như Quỳnh").
-   - Application Drawer / Detail panels using native `<details class="app-detail">` elements.
-3. Responsive Layout: Wrap the table and the drawer section in `.review-workspace` so they stack vertically at 360px and 768px, and sit side-by-side in 2 columns at 1280px without the drawer covering the list.
-4. Navigation: The primary CTA at the bottom ("Tiếp tục: Lịch phỏng vấn →") must be a relative `<a href="interview.html">`.
-5. How done is checked: We will test `review.html` at 360px, 768px, and 1280px with JavaScript disabled for zero horizontal page scroll and >= 44px tap targets, run the W3C Nu Html Checker for 0 errors, and verify the semantic tree and form labels in the DevTools Accessibility pane.
+Build the Executive Campaign Management screens for Step C3 and wire them into `client/src/App.jsx` under the `EXECUTIVE` `ProtectedRoute`:
+- Routes: `/exec/campaigns/new` and `/exec/campaigns/:campaignId/edit` (plus a campaign list/switcher if needed to reach existing campaigns).
+- Features:
+  1. Load existing campaign details via `GET /api/campaigns/{campaignId}` when editing. Show `LoadingState`, `ErrorState` (with Retry), and `EmptyState`.
+  2. Campaign form fields with visible `<label>`: `name`, `clubName`, `description`, `instructions`, `applicationStartDate`, `applicationEndDate`, `interviewDate`, and dynamic `positions` rows (`department`, `name`, `quota`, `description`, `requirements`) that can be added and removed via `POST/PATCH/DELETE /api/campaigns/{campaignId}/positions`.
+  3. Actions:
+     - `Save as Draft` (`POST /api/campaigns` or `PATCH /api/campaigns/{campaignId}`).
+     - `Preview Campaign` (shows what students will see without leaving/losing unsaved form data).
+     - `Publish Campaign` (`POST /api/campaigns/{campaignId}/open`).
+  4. Validation & Read-only state:
+     - Validate required fields and date order (`applicationEndDate > applicationStartDate`, `interviewDate > applicationEndDate`, `quota >= 1`) before sending; display one error message per field next to it (including inside position rows).
+     - Map `400 VALIDATION_ERROR` `error.details` from the API onto matching fields, keep user-entered values on error, and disable submit while in flight.
+     - When `status === "CONFIRMED"`, render the campaign as read-only and disable editing/publishing.
+
+Constraints:
+- Call ONLY endpoints in `docs/api/campaigns.md` via `apiRequest` (`client/src/api/client.js`, relative `/api` paths only). If an endpoint or field is missing, stop and tell me — do NOT edit `docs/api/` or `mock/`.
+- No hardcoded campaign data, no new dependencies, no "verified" text, and follow all PA#2 semantic/responsive rules.
+
+How done is checked:
+- Test opening `/exec/campaigns/new` and `/exec/campaigns/campaign_001/edit` directly and after reload as `exec`.
+- Test all four mock modes (`normal`, `slow`, `error` + Retry, `empty`).
+- Test invalid dates / missing fields stay on screen with field-level errors; test adding/removing a position row and publishing.
+- Check 360px, 768px, and 1280px viewports and run `git diff docs/api mock` to confirm no unintended changes.
 ```
 
 ---
 
-## Prompt 3 — Screen 3 (`interview.html` - Interview Scheduling)
+## Prompt 3 — Step C4: Executive Interview Setup (Interviewers, Availability & Rooms)
 
 ```text
-Following AGENTS.md and `styles.css`, build Screen 3 (`interview.html` - Interview Scheduling) for the 5 Shortlisted applications (`A01` to `A05`) from Screen 2.
+Read AGENTS.md, FRONTEND.md, docs/api/interviewers.md, and docs/api/schedules.md (for `/api/rooms`).
 
-Constraints to follow strictly:
-1. Consistent Timeline & Stack: Set the interview date to `2026-11-05` (after the Oct 30, 2026 application closing date). Time window `09:00` to `12:00`, slot duration `20 phút`. Use only plain CSS and our `--space-*` scale, with no new dependencies or JavaScript frameworks.
-2. Non-Overlapping People: List 3 interviewers (Trần Thanh Tùng, Phan Minh Đức, Ngô Ngọc Yến) and 3 rooms (Phòng A, Phòng B, Phòng C). None of the interviewers may share a name with any applicant.
-3. Accurate Counts & Real Conflict ("Fix these" list compliance):
-   - Exactly 5 Shortlisted applications enter scheduling (`A01`, `A02`, `A03`, `A04`, `A05`).
-   - Stat cards, table rows, and hint summary must all add up identically: 5 Shortlisted = 2 Proposed + 2 Conflict + 1 Unassigned.
-   - Real Conflict: Assign both `A01` (Ban Truyền thông, Trần Thanh Tùng, Phòng A) and `A02` (Ban Kỹ thuật, Ngô Ngọc Yến, Phòng C) of student "Nguyễn Minh Anh" to the exact same slot (`05/11/2026 · 09:00–09:20`). Highlight both rows as `Conflict` with a `Resolve` button and explain the student overlap in the warning banner.
-   - Valid Proposed rows: `A03` (Lê Thu Hà, 09:20–09:40, Trần Thanh Tùng, Phòng A) and `A04` (Phạm Quốc Bảo, 09:20–09:40, Phan Minh Đức, Phòng B) with `Edit` buttons.
-   - Unassigned with reason: `A05` (Đỗ Đức Thắng, Ban Kỹ thuật) marked `Unassigned` with explicit reason ("Chưa xếp (Hết ca trống của Ngô Ngọc Yến)") and `+ Assign Slot` button.
-   - Confirmation Blocked: Show `Approve & Confirm Schedule` as disabled because conflicts and unassigned applications remain.
-4. How done is checked: We will test `interview.html` at 360px, 768px, and 1280px with JavaScript disabled (verifying `.table-scroll` contains table width without page horizontal scroll and buttons are >= 44px tall), check `interview.html` in the W3C Nu Html Checker for 0 errors, and inspect landmarks, headings, and labels in the DevTools Accessibility pane.
+Build the Executive Interview Setup screen for Step C4 at `/exec/campaigns/:campaignId/interviewers` under the `EXECUTIVE` `ProtectedRoute`:
+- Load interviewers (`GET /api/interviewers`), campaign details (`GET /api/campaigns/{campaignId}`), available rooms (`GET /api/rooms`), and each interviewer's availability (`GET /api/interviewers/{interviewerId}/availability?campaignId={campaignId}`).
+- Allow the Executive to:
+  1. Assign each interviewer to one or more positions in the campaign (`PUT /api/interviewers/{interviewerId}/positions`).
+  2. Configure each interviewer's available time slots on the campaign's `interviewDate` (`PUT /api/interviewers/{interviewerId}/availability`).
+  3. Select rooms from the existing room list and choose one campaign-wide slot duration (`15`, `20`, or `30` minutes).
+- Show `LoadingState`, `ErrorState` (with Retry), and `EmptyState`.
+- Validate inputs before sending, display API `400` / `409` errors clearly without losing form state, prevent double submits, and lock controls when the campaign is `CONFIRMED`.
+
+Constraints:
+- Call ONLY endpoints in `docs/api/` via `apiRequest` (relative `/api` paths only). Stop and report if anything is missing; do NOT edit `docs/api/` or `mock/`.
+- No hardcoded interviewers/rooms, no new dependencies, and follow all responsive/semantic rules at 360px, 768px, and 1280px.
+
+How done is checked:
+- Open `/exec/campaigns/campaign_001/interviewers` directly as `exec` and verify reload works.
+- Test `normal`, `slow`, `error` (Retry), and `empty` mock modes.
+- Verify saving position assignments and availability updates the UI from the API response without page reload.
+- Check 360px, 768px, and 1280px viewports and `git diff docs/api mock`.
+```
+
+---
+
+## Prompt 4 — Step C7: Executive Application Review (List, Filters, Drawer, Screening & CSV Export)
+
+```text
+Read AGENTS.md, FRONTEND.md, and docs/api/applications.md.
+
+Build the Executive Application Review screen for Step C7 at `/exec/applications` (replacing the placeholder in `client/src/App.jsx`):
+- Features:
+  1. Statistics cards loaded from `GET /api/applications/statistics?campaignId=campaign_001` (counts must read `0` in `MOCK_MODE=empty`).
+  2. Search (debounced/cancelled so typing does not spam requests), filter by `status` and `positionId`, sort (`sortBy`, `order`), pagination (`page`, `limit`), and CSV export (`GET /api/applications/export?campaignId=campaign_001`).
+  3. Application table loaded from `GET /api/applications` wrapped in `.table-scroll` so there is zero horizontal page scroll at 360px.
+  4. Application Detail Drawer positioned beside the list on wide screens (and stacked cleanly on narrow screens — never covering the list) loading `GET /api/applications/{applicationId}`:
+     - Shows applicant info, motivation statement, CV download/view link (`/api/applications/{applicationId}/cv`), and an `internalNotes` textarea with `<label>`.
+     - `Shortlist Candidate` and `Reject` buttons call `PATCH /api/applications/{applicationId}/screening`, updating ONLY that application in the list and statistics without reloading the page (A01 and A02 must remain independent).
+     - Closing the drawer preserves the current search, filter, sort, and pagination state.
+  5. `Continue to Interview Scheduling` link (`/exec/schedule/campaign_001`) enabled once at least one application is `SHORTLISTED`.
+
+Constraints:
+- Call ONLY endpoints in `docs/api/applications.md` via `apiRequest` (relative `/api` paths only). Stop and report if anything is missing; do NOT edit `docs/api/` or `mock/`.
+- No hardcoded applications or counts, no "verified" text, no new dependencies, and follow all PA#2 semantic/responsive rules.
+
+How done is checked:
+- Open `/exec/applications` directly as `exec` and test all four mock modes (`normal`, `slow`, `error` + Retry, `empty`).
+- Verify `A01` and `A02` stay independent when shortlisting/rejecting, filters stay intact when closing the drawer, and mock request logs show no duplicate/unthrottled requests.
+- Verify 360px, 768px, and 1280px layouts, W3C HTML validity on rendered DOM, and `git diff docs/api mock`.
 ```
