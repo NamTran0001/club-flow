@@ -44,6 +44,7 @@ export default function App() {
         />
         <Route path="/exec/campaigns/new" element={<ExecCampaignPage />} />
         <Route path="/exec/campaigns/:campaignId/edit" element={<ExecCampaignPage />} />
+        <Route path="/exec/campaigns/:campaignId/interviewers" element={<ExecInterviewSetupPage />} />
       </Route>
 
       <Route element={<ProtectedRoute roles={[ROLES.INTERVIEWER]} />}>
