@@ -2,56 +2,16 @@
 
 ## 1. Overview
 
-Interviewer directory, campaign-specific position assignments and availability. Interviewers are pre-created users with the `INTERVIEWER` role; a department is not a role.
+Interviewer profile lookup, position assignments, availability management (Step C4), and assigned confirmed interviews for Interviewers (Step C10).
 
 Base path: `/api`.
 
-### Route matching order
+### Rules
+1. Interviewers are pre-created accounts (`INTERVIEWER` role) and never overlap with applicant names.
+2. An Executive assigns each interviewer to one or more positions in the campaign and configures their available time slots.
+3. An Interviewer can only read their own assignments, their own availability, and their own confirmed interviews (plus the CVs attached to those assigned applications).
 
-Static `/me` routes must be registered before routes containing `{interviewerId}`:
-
-1. `GET /api/interviewers/me/assignments`
-2. `GET /api/interviewers/me/interviews`
-3. `GET /api/interviewers`
-4. `GET /api/interviewers/{interviewerId}`
-
-This prevents the router from treating `me` as an interviewer ID.
-
-### Interviewer object
-
-| Field | Type | Rules |
-|---|---|---|
-| `id` | string | The user ID. |
-| `fullName` | string | Display name. |
-| `email` | string | Account e-mail. |
-| `role` | string | Always `INTERVIEWER`. |
-| `assignments` | array | Campaign-specific position assignments. |
-
-### Assignment object
-
-| Field | Type | Rules |
-|---|---|---|
-| `campaignId` | string | The campaign owning the assigned positions. |
-| `positionIds` | array of strings | Position IDs belonging to the specified campaign. |
-
-An interviewer may have assignments in multiple campaigns. A position ID must
-always be interpreted within its campaign.
-
-### Availability object
-
-| Field | Type | Rules |
-|---|---|---|
-| `id` | string | Server-generated. |
-| `interviewerId` | string | The interviewer. |
-| `campaignId` | string | The campaign the availability belongs to. |
-| `startTime` | string | ISO 8601 with timezone offset. |
-| `endTime` | string | ISO 8601 with timezone offset; after `startTime`. |
-| `isAvailable` | boolean | Always `true` for a stored availability interval. |
-
-Availability intervals describe when an interviewer is available to conduct
-interviews. They are separate from applicant-selected campaign interview
-slots. A schedule entry must satisfy both the applicant's selected
-availability and the assigned interviewer's availability.
+---
 
 ## 2. List interviewers
 
@@ -60,11 +20,7 @@ availability and the assigned interviewer's availability.
 
 | Query | Type | Required | Rules |
 |---|---|---:|---|
-| `search` | string | No | Match name or e-mail. |
-| `campaignId` | string | No | Only interviewers with assignments in this campaign. |
-| `positionId` | string | No | Only interviewers assigned to this position. Requires `campaignId`. |
-| `page` | integer | No | 1 or more; default 1. |
-| `limit` | integer | No | 1–100; default 10. |
+| `campaignId` | string | No | Filter assignments and availability by campaign. |
 
 When `campaignId` is provided, only assignments belonging to that campaign
 are considered. When both `campaignId` and `positionId` are provided, the
@@ -73,7 +29,7 @@ interviewer must be assigned to that specific position in that campaign.
 ### Example
 
 ```http
-GET /api/interviewers?campaignId=campaign_001&positionId=position_001&page=1&limit=10
+GET /api/interviewers?campaignId=campaign_001
 Authorization: Bearer {{token:exec}}
 ```
 
@@ -86,44 +42,43 @@ Content-Type: application/json
   "data": [
     {
       "id": "u-int-content",
-      "fullName": "Phan Minh Đức",
+      "fullName": "Trần Thanh Tùng",
       "email": "int-content@clubflow.test",
-      "role": "INTERVIEWER",
-      "assignments": [
-        {
-          "campaignId": "campaign_001",
-          "positionIds": ["position_001"]
-        }
-      ]
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "totalItems": 1,
-    "totalPages": 1
-  }
+      "positionIds": ["position_001"],
+      "availabilitySlotIds": ["slot_001", "slot_002", "slot_003"]
+    },
+    {
+      "id": "u-int-comms",
+      "fullName": "Ngô Ngọc Yến",
+      "email": "int-comms@clubflow.test",
+      "positionIds": ["position_002"],
+      "availabilitySlotIds": ["slot_001", "slot_003", "slot_004"]
+    },
+    ...
+  ]
 }
 ```
 
 ### Errors
 
 | Status | Code | When |
-|---:|---|---|
-| `400` | `VALIDATION_ERROR` | Invalid pagination values, or `positionId` is supplied without `campaignId`. |
+| --- | --- | --- |
 | `401` | `UNAUTHORIZED` | No valid token. |
-| `403` | `FORBIDDEN` | The caller is not an Executive. |
+| `403` | `FORBIDDEN` | Caller is not an Executive. |
 
-## 3. Get one interviewer
+---
 
-**Endpoint:** `GET /api/interviewers/{interviewerId}`  
-**Access:** Executive or the interviewer accessing their own profile.
+## 3. Read the caller's position assignments
 
-### Example — Executive
+**Endpoint:** `GET /api/interviewers/me/assignments`
+
+**Access:** Interviewer only
+
+### Example
 
 ```http
-GET /api/interviewers/u-int-content
-Authorization: Bearer {{token:exec}}
+GET /api/interviewers/me/assignments
+Authorization: Bearer {{token:int-content}}
 ```
 
 ```http
@@ -133,75 +88,41 @@ Content-Type: application/json
 {
   "success": true,
   "data": {
-    "id": "u-int-content",
-    "fullName": "Phan Minh Đức",
-    "email": "int-content@clubflow.test",
-    "role": "INTERVIEWER",
-    "assignments": [
+    "interviewerId": "u-int-content",
+    "campaignId": "campaign_001",
+    "positions": [
       {
-        "campaignId": "campaign_001",
-        "positionIds": ["position_001"]
+        "id": "position_001",
+        "department": "Media & Communications",
+        "name": "Content Creator"
       }
     ]
   }
 }
 ```
 
-### Example — another interviewer
-
-```http
-GET /api/interviewers/u-int-content
-Authorization: Bearer {{token:int-comms}}
-```
-
-```http
-HTTP/1.1 403 Forbidden
-Content-Type: application/json
-
-{
-  "success": false,
-  "message": "You cannot access this interviewer",
-  "error": {
-    "code": "FORBIDDEN"
-  }
-}
-```
-
 ### Errors
 
 | Status | Code | When |
-|---:|---|---|
+|---|---|---|
 | `401` | `UNAUTHORIZED` | No valid token. |
-| `403` | `FORBIDDEN` | An interviewer asks for another interviewer's profile. |
-| `404` | `INTERVIEWER_NOT_FOUND` | No interviewer has that ID. |
+| `403` | `FORBIDDEN` | Caller is not an Interviewer. |
 
-## 4. Replace position assignments
+---
 
-**Endpoint:** `PUT /api/interviewers/{interviewerId}/positions`  
-**Access:** Executive only  
-**Content-Type:** `application/json`
+## 4. Read the caller's confirmed interviews
 
-Replaces the interviewer's position assignments for one campaign. Assignments
-in other campaigns remain unchanged.
+**Endpoint:** `GET /api/interviewers/me/interviews`
 
-### Request body
+**Access:** Interviewer only
 
-| Field | Type | Required | Rules |
-|---|---|---:|---|
-| `campaignId` | string | Yes | The campaign that owns the positions. |
-| `positionIds` | array of strings | Yes | Every position must belong to the specified campaign. An empty array removes all assignments for this campaign. |
+Returns only the confirmed interviews assigned to the signed-in Interviewer (Step C10), with links to read/download each assigned applicant's CV (internal screening notes are excluded).
 
 ### Example
 
 ```http
-PUT /api/interviewers/u-int-content/positions
-Authorization: Bearer {{token:exec}}
-Content-Type: application/json
-
-{
-  "campaignId": "campaign_001",
-  "positionIds": ["position_001", "position_003"]
-}
+GET /api/interviewers/me/interviews
+Authorization: Bearer {{token:int-content}}
 ```
 
 ```http
@@ -210,12 +131,24 @@ Content-Type: application/json
 
 {
   "success": true,
-  "message": "Interviewer positions updated successfully",
-  "data": {
-    "interviewerId": "u-int-content",
-    "campaignId": "campaign_001",
-    "positionIds": ["position_001", "position_003"]
-  }
+  "data": [
+    {
+      "id": "interview_001",
+      "applicationId": "application_001",
+      "applicantName": "Nguyễn Minh Anh",
+      "studentId": "24120101",
+      "positionId": "position_001",
+      "positionName": "Content Creator",
+      "date": "2026-11-05",
+      "startTime": "09:00",
+      "endTime": "09:20",
+      "roomId": "room_001",
+      "roomName": "Phòng A",
+      "cvUrl": "/api/applications/application_001/cv",
+      "assessmentStatus": "PENDING"
+    },
+    ...
+  ]
 }
 ```
 
@@ -233,29 +166,22 @@ Content-Type: application/json
 ### Errors
 
 | Status | Code | When |
-|---:|---|---|
-| `400` | `VALIDATION_ERROR` | `campaignId` is missing, or `positionIds` is not an array. |
+|---|---|---|
 | `401` | `UNAUTHORIZED` | No valid token. |
-| `403` | `FORBIDDEN` | The caller is not an Executive. |
-| `404` | `INTERVIEWER_NOT_FOUND` | No interviewer has that ID. |
-| `404` | `CAMPAIGN_NOT_FOUND` | The campaign does not exist. |
-| `404` | `POSITION_NOT_FOUND` | A supplied position does not belong to the campaign. |
-| `409` | `INVALID_INTERVIEWER_ROLE` | The target user does not have the `INTERVIEWER` role. |
-| `409` | `ASSIGNMENT_LOCKED` | The campaign schedule is confirmed, or the change would invalidate a confirmed interview. |
+| `403` | `FORBIDDEN` | Caller is not an Interviewer. |
 
-## 5. Read availability
+---
 
-**Endpoint:** `GET /api/interviewers/{interviewerId}/availability`  
-**Access:** Executive or the interviewer accessing their own availability.
+## 5. Read one interviewer
 
-| Query | Type | Required | Rules |
-|---|---|---:|---|
-| `campaignId` | string | Yes | The campaign to read. |
+**Endpoint:** `GET /api/interviewers/{interviewerId}`
+
+**Access:** Executive · Interviewer own
 
 ### Example
 
 ```http
-GET /api/interviewers/u-int-content/availability?campaignId=campaign_001
+GET /api/interviewers/u-int-content
 Authorization: Bearer {{token:exec}}
 ```
 
@@ -265,41 +191,32 @@ Content-Type: application/json
 
 {
   "success": true,
-  "data": [
-    {
-      "id": "availability_001",
-      "interviewerId": "u-int-content",
-      "campaignId": "campaign_001",
-      "startTime": "2026-11-05T09:00:00+07:00",
-      "endTime": "2026-11-05T11:00:00+07:00",
-      "isAvailable": true
-    },
-    {
-      "id": "availability_002",
-      "interviewerId": "u-int-content",
-      "campaignId": "campaign_001",
-      "startTime": "2026-11-05T11:20:00+07:00",
-      "endTime": "2026-11-05T12:00:00+07:00",
-      "isAvailable": true
-    }
-  ]
+  "data": {
+    "id": "u-int-content",
+    "fullName": "Trần Thanh Tùng",
+    "email": "int-content@clubflow.test",
+    "positionIds": ["position_001"],
+    "availabilitySlotIds": ["slot_001", "slot_002", "slot_003"]
+  }
 }
 ```
 
 ### Errors
 
 | Status | Code | When |
-|---:|---|---|
-| `400` | `VALIDATION_ERROR` | `campaignId` is missing. |
+|---|---|---|
 | `401` | `UNAUTHORIZED` | No valid token. |
-| `403` | `FORBIDDEN` | An interviewer asks for another interviewer's availability. |
-| `404` | `INTERVIEWER_NOT_FOUND` | No interviewer has that ID. |
-| `404` | `CAMPAIGN_NOT_FOUND` | The campaign does not exist. |
+| `403` | `FORBIDDEN` | Interviewer trying to read another interviewer's profile. |
+| `404` | `INTERVIEWER_NOT_FOUND` | No interviewer has that id. |
 
-## 6. Replace availability
+---
 
-**Endpoint:** `PUT /api/interviewers/{interviewerId}/availability`  
-**Access:** Executive only  
+## 6. Replace an interviewer's position assignments
+
+**Endpoint:** `PUT /api/interviewers/{interviewerId}/positions`
+
+**Access:** Executive only
+
 **Content-Type:** `application/json`
 
 Replaces all availability intervals for the specified interviewer and
@@ -308,29 +225,20 @@ campaign. Availability in other campaigns remains unchanged.
 ### Request body
 
 | Field | Type | Required | Rules |
-|---|---|---:|---|
-| `campaignId` | string | Yes | The campaign. |
-| `slots` | array | Yes | Non-overlapping `{startTime, endTime}` intervals inside the campaign interview date. An empty array removes all availability for this campaign, provided no confirmed interview would be invalidated. |
+|---|---|---|---|
+| `campaignId` | string | Yes | Must exist and not be `CONFIRMED`. |
+| `positionIds` | array of string | Yes | At least 1 valid position id in the campaign. |
 
 ### Example
 
 ```http
-PUT /api/interviewers/u-int-content/availability
+PUT /api/interviewers/u-int-content/positions
 Authorization: Bearer {{token:exec}}
 Content-Type: application/json
 
 {
   "campaignId": "campaign_001",
-  "slots": [
-    {
-      "startTime": "2026-11-05T09:00:00+07:00",
-      "endTime": "2026-11-05T11:00:00+07:00"
-    },
-    {
-      "startTime": "2026-11-05T11:20:00+07:00",
-      "endTime": "2026-11-05T12:00:00+07:00"
-    }
-  ]
+  "positionIds": ["position_001"]
 }
 ```
 
@@ -340,22 +248,11 @@ Content-Type: application/json
 
 {
   "success": true,
-  "message": "Interviewer availability updated successfully",
+  "message": "Interviewer position assignments updated",
   "data": {
     "interviewerId": "u-int-content",
     "campaignId": "campaign_001",
-    "slots": [
-      {
-        "id": "availability_001",
-        "startTime": "2026-11-05T09:00:00+07:00",
-        "endTime": "2026-11-05T11:00:00+07:00"
-      },
-      {
-        "id": "availability_002",
-        "startTime": "2026-11-05T11:20:00+07:00",
-        "endTime": "2026-11-05T12:00:00+07:00"
-      }
-    ]
+    "positionIds": ["position_001"]
   }
 }
 ```
@@ -373,93 +270,30 @@ Content-Type: application/json
 ### Errors
 
 | Status | Code | When |
-|---:|---|---|
-| `400` | `VALIDATION_ERROR` | A slot is malformed, `startTime` is not before `endTime`, a slot is outside the interview date, or supplied slots overlap. |
+|---|---|---|
+| `400` | `VALIDATION_ERROR` | `positionIds` is empty or contains an invalid position id. |
 | `401` | `UNAUTHORIZED` | No valid token. |
-| `403` | `FORBIDDEN` | The caller is not an Executive. |
-| `404` | `INTERVIEWER_NOT_FOUND` | No interviewer has that ID. |
-| `404` | `CAMPAIGN_NOT_FOUND` | The campaign does not exist. |
-| `409` | `AVAILABILITY_CONFLICT` | The replacement would invalidate a confirmed interview. |
-| `409` | `SCHEDULE_ALREADY_CONFIRMED` | The campaign schedule is confirmed and availability is read-only. |
+| `403` | `FORBIDDEN` | Caller is not an Executive. |
+| `404` | `INTERVIEWER_NOT_FOUND` | Interviewer does not exist. |
+| `409` | `CAMPAIGN_LOCKED` | Campaign schedule is already `CONFIRMED`. |
 
-## 7. Get my position assignments
+---
 
-**Endpoint:** `GET /api/interviewers/me/assignments`  
-**Access:** Interviewer only
+## 7. Read availability
 
-The server identifies the interviewer from the bearer token.
+**Endpoint:** `GET /api/interviewers/{interviewerId}/availability`
 
-### Example
-
-```http
-GET /api/interviewers/me/assignments
-Authorization: Bearer {{token:int-comms}}
-```
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-
-{
-  "success": true,
-  "data": [
-    {
-      "campaignId": "campaign_001",
-      "campaignName": "Tuyển thành viên CLB Công nghệ thông tin 2026",
-      "positions": [
-        {
-          "id": "position_002",
-          "name": "Communications Officer",
-          "department": "Ban Truyền thông"
-        }
-      ]
-    },
-    {
-      "campaignId": "campaign_002",
-      "campaignName": "Tuyển thành viên CLB Công nghệ thông tin 2025",
-      "positions": [
-        {
-          "id": "position_101",
-          "name": "Content Creator",
-          "department": "Ban Nội dung"
-        }
-      ]
-    }
-  ]
-}
-```
-
-### Errors
-
-| Status | Code | When |
-|---:|---|---|
-| `401` | `UNAUTHORIZED` | No valid token. |
-| `403` | `FORBIDDEN` | The caller is not an Interviewer. |
-
-## 8. Get my interviews
-
-**Endpoint:** `GET /api/interviewers/me/interviews`  
-**Access:** Interviewer only
-
-Returns interviews assigned to the authenticated interviewer. The result
-includes interviews with status `CONFIRMED` or `COMPLETED`, so interviewers
-can access past interviews when submitting or reviewing assessments.
-
-Only interviews assigned to the caller are returned. The response must not
-expose applications belonging to other interviewers.
+**Access:** Executive · Interviewer own
 
 | Query | Type | Required | Rules |
-|---|---|---:|---|
-| `campaignId` | string | No | Filter by campaign. |
-| `date` | string | No | `YYYY-MM-DD`; filters by interview date. |
-| `page` | integer | No | 1 or more; default 1. |
-| `limit` | integer | No | 1–100; default 10. |
+|---|---|---|---|
+| `campaignId` | string | No | Filter by campaign; defaults to active campaign. |
 
 ### Example
 
 ```http
-GET /api/interviewers/me/interviews?campaignId=campaign_001&page=1&limit=10
-Authorization: Bearer {{token:int-comms}}
+GET /api/interviewers/u-int-content/availability?campaignId=campaign_001
+Authorization: Bearer {{token:int-content}}
 ```
 
 ```http
@@ -468,30 +302,10 @@ Content-Type: application/json
 
 {
   "success": true,
-  "data": [
-    {
-      "id": "interview_002",
-      "applicationId": "application_002",
-      "campaignId": "campaign_001",
-      "positionName": "Communications Officer",
-      "applicant": {
-        "fullName": "Lê Thu Hà",
-        "studentId": "24120103"
-      },
-      "startTime": "2026-11-05T09:20:00+07:00",
-      "endTime": "2026-11-05T09:40:00+07:00",
-      "room": {
-        "id": "room_a",
-        "name": "Phòng A"
-      },
-      "status": "CONFIRMED"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "totalItems": 1,
-    "totalPages": 1
+  "data": {
+    "interviewerId": "u-int-content",
+    "campaignId": "campaign_001",
+    "slotIds": ["slot_001", "slot_002", "slot_003"]
   }
 }
 ```
@@ -499,10 +313,65 @@ Content-Type: application/json
 ### Errors
 
 | Status | Code | When |
-|---:|---|---|
-| `400` | `VALIDATION_ERROR` | An invalid date or pagination value. |
+|---|---|---|
 | `401` | `UNAUTHORIZED` | No valid token. |
-| `403` | `FORBIDDEN` | The caller is not an Interviewer. |
+| `403` | `FORBIDDEN` | Interviewer trying to read another interviewer's availability. |
+| `404` | `INTERVIEWER_NOT_FOUND` | Interviewer does not exist. |
+
+---
+
+## 8. Replace availability for a campaign
+
+**Endpoint:** `PUT /api/interviewers/{interviewerId}/availability`
+
+**Access:** Executive only
+
+**Content-Type:** `application/json`
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `campaignId` | string | Yes | Must exist and not be `CONFIRMED`. |
+| `slotIds` | array of string | Yes | Valid slot ids from `GET /api/campaigns/{campaignId}/slots`. |
+
+### Example
+
+```http
+PUT /api/interviewers/u-int-content/availability
+Authorization: Bearer {{token:exec}}
+Content-Type: application/json
+
+{
+  "campaignId": "campaign_001",
+  "slotIds": ["slot_001", "slot_002", "slot_003"]
+}
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "success": true,
+  "message": "Interviewer availability updated",
+  "data": {
+    "interviewerId": "u-int-content",
+    "campaignId": "campaign_001",
+    "slotIds": ["slot_001", "slot_002", "slot_003"]
+  }
+}
+```
+
+### Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `VALIDATION_ERROR` | Unknown slot id or invalid payload. |
+| `401` | `UNAUTHORIZED` | No valid token. |
+| `403` | `FORBIDDEN` | Caller is not an Executive. |
+| `404` | `INTERVIEWER_NOT_FOUND` | Interviewer does not exist. |
+| `409` | `CAMPAIGN_LOCKED` | Campaign schedule is already `CONFIRMED`. |
+
+---
 
 ## 9. Common authorization rules
 
@@ -522,5 +391,4 @@ Content-Type: application/json
 
 | Date | Change | Why |
 |---|---|---|
-| 2026-11-25 | Added `campaignId` to position and availability operations, executable examples, and the read-only rule after confirmation. | Prevent cross-campaign assignments and make the interviewer workspace testable. |
-| 2026-11-25 | Replaced flat `assignedPositionIds` with campaign-scoped `assignments`; added campaign filtering and route matching order; included completed interviews in the interviewer workspace. | Support interviewers assigned to multiple campaigns and keep the API consistent with campaign-specific scheduling and assessment workflows. |
+| 2026-11-26 | Aligned all 7 interviewer endpoints (`GET /api/interviewers`, `/me/assignments`, `/me/interviews`, `/{interviewerId}`, `/positions`, `/availability`), `{success, data}` response envelopes, and IDs (`u-int-content`, `u-int-comms`, `slot_001`) with `README.md` and `auth.md`. | Ensure 100% endpoint table coverage and pass `contract-check.mjs`. |

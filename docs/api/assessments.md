@@ -54,8 +54,8 @@ An assessment is available only after it has been submitted. If the interview is
 ### Example
 
 ```http
-GET /api/interviews/interview_001/assessment
-Authorization: Bearer {{token:int-content}}
+GET /api/interviews/interview_101/assessment
+Authorization: Bearer {{token:int-comms}}
 ```
 
 ```http
@@ -66,7 +66,7 @@ Content-Type: application/json
   "success": true,
   "data": {
     "id": "assessment_001",
-    "interviewId": "interview_001",
+    "interviewId": "interview_101",
     "applicationId": "application_001",
     "interviewerId": "u-int-content",
     "score": 4,
@@ -80,8 +80,8 @@ Content-Type: application/json
 ### Example — another interviewer
 
 ```http
-GET /api/interviews/interview_001/assessment
-Authorization: Bearer {{token:int-comms}}
+GET /api/interviews/interview_101/assessment
+Authorization: Bearer {{token:int-content}}
 ```
 
 ```http
@@ -145,8 +145,8 @@ The Interviewer must be assigned to the specified interview, and the interview m
 ### Example — create an assessment
 
 ```http
-PUT /api/interviews/interview_001/assessment
-Authorization: Bearer {{token:int-content}}
+PUT /api/interviews/interview_101/assessment
+Authorization: Bearer {{token:int-comms}}
 Content-Type: application/json
 
 {
@@ -165,7 +165,7 @@ Content-Type: application/json
   "message": "Assessment saved",
   "data": {
     "id": "assessment_001",
-    "interviewId": "interview_001",
+    "interviewId": "interview_101",
     "applicationId": "application_001",
     "interviewerId": "u-int-content",
     "score": 5,
@@ -179,8 +179,8 @@ Content-Type: application/json
 ### Example — replace an existing assessment
 
 ```http
-PUT /api/interviews/interview_001/assessment
-Authorization: Bearer {{token:int-content}}
+PUT /api/interviews/interview_101/assessment
+Authorization: Bearer {{token:int-comms}}
 Content-Type: application/json
 
 {
@@ -199,7 +199,7 @@ Content-Type: application/json
   "message": "Assessment replaced successfully",
   "data": {
     "id": "assessment_001",
-    "interviewId": "interview_001",
+    "interviewId": "interview_101",
     "applicationId": "application_001",
     "interviewerId": "u-int-content",
     "score": 4,
@@ -260,3 +260,4 @@ Content-Type: application/json
 | 2026-11-25 | Distinguished `CONFIRMED` from `COMPLETED` and restricted assessment submission to completed interviews. | Prevent interviewers from submitting assessments before an interview has taken place. |
 | 2026-11-25 | Replaced the ambiguous `ASSESSMENT_NOT_ALLOWED` error with `INTERVIEW_NOT_COMPLETED`. | Make the assessment eligibility rule explicit and consistent. |
 | 2026-11-25 | Clarified that replacing an assessment retains its ID and updates `submittedAt`. | Define predictable idempotent `PUT` behavior. |
+| 2026-11-29 | Separated completed (`interview_101`) and incomplete (`interview_001`) examples so `GET` (200/404) and `PUT` (200/409) do not contradict each other on a fresh mock. | Make `assessments.md` pass `contract-check.mjs`. |

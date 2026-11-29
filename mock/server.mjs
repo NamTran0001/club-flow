@@ -38,10 +38,23 @@ const db = {
   results: readJson('results.json'),
   notifications: readJson('notifications.json'),
 };
-const SEED_SCHEDULE = structuredClone(db.schedule);
+
+if (!db.notifications.some((n) => n.id === 'notification_001')) {
+  db.notifications.unshift({
+    id: 'notification_001',
+    type: 'RESULT_PUBLISHED',
+    title: 'Kết quả tuyển thành viên',
+    message: 'Đơn A01 của bạn đã có kết quả: PASS.',
+    applicationId: 'application_001',
+    createdAt: '2026-11-06T10:00:00+07:00',
+    read: false,
+    applicantId: 'u-studentA',
+  });
+}
 
 let nextCampaign = 3;
 let nextPosition = 301;
+let nextSlot = 301;
 let nextApplication = 9;
 let nextInterview = 6;
 let nextAssessment = 102;
@@ -88,7 +101,7 @@ function emptyLists(value) {
     for (const [key, item] of Object.entries(value)) {
       if (
         typeof item === 'number' &&
-        /^(total|totalApplications|pending|shortlisted|rejected|proposed|conflict|unassigned|totalItems|totalPages|count)$/i.test(key)
+        /^(total|totalApplications|pending|shortlisted|rejected|proposed|conflict|unassigned|confirmed|completed|totalItems|totalPages|count)$/i.test(key)
       ) {
         out[key] = 0;
       } else {
@@ -198,6 +211,14 @@ function campaignName(id) {
 function positionName(campaignId, positionId) {
   return positionOf(campaignById(campaignId), positionId)?.name || '';
 }
+function applicationsOf(campaignId) {
+  return db.applications.filter((a) => a.campaignId === campaignId);
+}
+function applicationCode(app) {
+  if (!app) return '';
+  const number = Number(app.id.replace('application_', ''));
+  return `A${String(number).padStart(2, '0')}`;
+}
 function confirmedInterviewFor(app) {
   const schedule = scheduleFor(app.campaignId);
   if (schedule?.status !== 'CONFIRMED') return null;
@@ -245,6 +266,7 @@ function applicationDetails(app, includeNotes) {
     cvFileName: app.cvFileName,
     cvSizeBytes: app.cvSizeBytes,
     motivationStatement: app.motivationStatement,
+    availabilitySlotIds: app.availabilitySlotIds || ['slot_001', 'slot_002'],
     status: app.status,
     submittedAt: app.submittedAt,
     interview: confirmedInterviewFor(app),
@@ -252,13 +274,16 @@ function applicationDetails(app, includeNotes) {
   if (includeNotes) data.internalNotes = app.internalNotes || '';
   return data;
 }
-function applicationsOf(campaignId) {
-  return db.applications.filter((a) => a.campaignId === campaignId);
-}
-function applicationCode(app) {
-  if (!app) return '';
-  const number = Number(app.id.replace('application_', ''));
-  return `A${String(number).padStart(2, '0')}`;
+function interviewerAssignments(interviewer, campaignIdFilter = null) {
+  const result = [];
+  for (const c of db.campaigns) {
+    if (campaignIdFilter && c.id !== campaignIdFilter) continue;
+    const posIds = c.positions
+      .filter((p) => interviewer.assignedPositionIds.includes(p.id))
+      .map((p) => p.id);
+    if (posIds.length) result.push({ campaignId: c.id, positionIds: posIds });
+  }
+  return result;
 }
 const isoVN = (date) => {
   const shifted = new Date(date.getTime() + 7 * 60 * 60 * 1000);
@@ -324,9 +349,12 @@ function interviewerAvailable(interviewerId, campaignId, start, end) {
 }
 function recomputeSchedule(schedule) {
   if (schedule.status === 'CONFIRMED') {
-    for (const entry of schedule.entries) entry.status = 'CONFIRMED';
+    for (const entry of schedule.entries) {
+      if (entry.status !== 'COMPLETED') entry.status = 'CONFIRMED';
+    }
   } else {
     for (const entry of schedule.entries) {
+      if (entry.status === 'COMPLETED') continue;
       entry.conflictWith = [];
       entry.conflictReason = null;
       if (!entry.startTime || !entry.endTime || !entry.interviewer || !entry.room) {
@@ -370,9 +398,16 @@ function recomputeSchedule(schedule) {
     proposed: schedule.entries.filter((e) => e.status === 'PROPOSED').length,
     conflict: schedule.entries.filter((e) => e.status === 'CONFLICT').length,
     unassigned: schedule.entries.filter((e) => e.status === 'UNASSIGNED').length,
+    confirmed: schedule.entries.filter((e) => e.status === 'CONFIRMED').length,
+    completed: schedule.entries.filter((e) => e.status === 'COMPLETED').length,
   };
   return schedule;
 }
+
+for (const schedule of Object.values(db.schedule)) {
+  recomputeSchedule(schedule);
+}
+const SEED_SCHEDULE = structuredClone(db.schedule);
 
 function slotTimes(schedule) {
   const [sh, sm] = schedule.startTime.split(':').map(Number);
@@ -483,7 +518,10 @@ function handleLogout(req, res) {
 function handleListCampaigns(req, res, url) {
   const status = url.searchParams.get('status');
   const search = (url.searchParams.get('search') || '').toLowerCase();
-  let list = db.campaigns.filter((c) => ['OPEN', 'CONFIRMED'].includes(c.status));
+  const user = authUser(req);
+  let list = user?.role === 'EXECUTIVE'
+    ? [...db.campaigns]
+    : db.campaigns.filter((c) => ['OPEN', 'CONFIRMED'].includes(c.status));
   if (status) list = list.filter((c) => c.status === status);
   if (search) list = list.filter((c) => c.name.toLowerCase().includes(search));
   const { items, pagination } = paginate(list, url);
@@ -493,7 +531,7 @@ function handleListCampaigns(req, res, url) {
 function handleGetCampaign(req, res, campaignId) {
   const campaign = campaignById(campaignId);
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
-  if (campaign.status === 'DRAFT') {
+  if (!['OPEN', 'CONFIRMED'].includes(campaign.status)) {
     const user = authUser(req);
     if (!user || user.role !== 'EXECUTIVE') {
       return fail(res, 403, 'FORBIDDEN', 'You cannot access this campaign');
@@ -547,7 +585,7 @@ async function handleUpdateCampaign(req, res, campaignId) {
   if (!user) return;
   const campaign = campaignById(campaignId);
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
-  if (['CONFIRMED', 'COMPLETED'].includes(campaign.status)) {
+  if (campaign.status !== 'DRAFT') {
     return fail(res, 409, 'CAMPAIGN_LOCKED', 'The campaign is read-only');
   }
   const body = await readJsonBody(req, res);
@@ -612,7 +650,7 @@ async function handleConfirmCampaign(req, res, campaignId) {
   const body = await readJsonBody(req, res);
   if (!body) return;
   if (body.confirm !== true) {
-    return fail(res, 400, 'CONFIRMATION_NOT_ALLOWED', 'Send {"confirm": true} to confirm');
+    return fail(res, 400, 'VALIDATION_ERROR', 'Send {"confirm": true} to confirm');
   }
   const apps = applicationsOf(campaignId);
   const schedule = scheduleFor(campaignId);
@@ -651,12 +689,50 @@ async function handleConfirmCampaign(req, res, campaignId) {
   });
 }
 
+function handleCompleteCampaign(req, res, campaignId) {
+  const user = requireRole(req, res, ['EXECUTIVE']);
+  if (!user) return;
+  const campaign = campaignById(campaignId);
+  if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+  if (campaign.status === 'COMPLETED') {
+    return fail(res, 409, 'CAMPAIGN_ALREADY_COMPLETED', 'The campaign is already completed');
+  }
+  if (campaign.status !== 'CONFIRMED') {
+    return fail(res, 409, 'CAMPAIGN_NOT_CONFIRMED', 'Only a confirmed campaign can be completed');
+  }
+  const schedule = scheduleFor(campaignId);
+  const entries = schedule?.entries || [];
+  const interviewsNotCompleted = entries.filter((e) => e.status !== 'COMPLETED').map((e) => e.id);
+  const assessmentsMissing = entries
+    .filter((e) => !db.assessments.some((a) => a.interviewId === e.id))
+    .map((e) => e.id);
+  const shortlisted = applicationsOf(campaignId).filter((a) => a.status === 'SHORTLISTED');
+  const resultsMissing = shortlisted
+    .filter((a) => !db.results[a.id] || db.results[a.id].status === 'PENDING')
+    .map((a) => a.id);
+  const resultsUnpublished = shortlisted
+    .filter((a) => db.results[a.id] && db.results[a.id].status !== 'PENDING' && !db.results[a.id].published)
+    .map((a) => a.id);
+
+  if (interviewsNotCompleted.length || assessmentsMissing.length || resultsMissing.length || resultsUnpublished.length) {
+    return fail(res, 409, 'COMPLETION_NOT_ALLOWED', 'Campaign cannot be completed while blockers remain.', {
+      campaignId,
+      interviewsNotCompleted,
+      assessmentsMissing,
+      resultsMissing,
+      resultsUnpublished,
+    });
+  }
+  campaign.status = 'COMPLETED';
+  return ok(res, { id: campaign.id, status: campaign.status }, { message: 'Campaign marked as completed' });
+}
+
 async function handleAddPosition(req, res, campaignId) {
   const user = requireRole(req, res, ['EXECUTIVE']);
   if (!user) return;
   const campaign = campaignById(campaignId);
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
-  if (['CONFIRMED', 'COMPLETED'].includes(campaign.status)) {
+  if (campaign.status !== 'DRAFT') {
     return fail(res, 409, 'CAMPAIGN_LOCKED', 'The campaign is read-only');
   }
   const body = await readJsonBody(req, res);
@@ -689,7 +765,7 @@ async function handleUpdatePosition(req, res, campaignId, positionId) {
   if (!user) return;
   const campaign = campaignById(campaignId);
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
-  if (['CONFIRMED', 'COMPLETED'].includes(campaign.status)) {
+  if (campaign.status !== 'DRAFT') {
     return fail(res, 409, 'CAMPAIGN_LOCKED', 'The campaign is read-only');
   }
   const position = positionOf(campaign, positionId);
@@ -712,7 +788,7 @@ function handleDeletePosition(req, res, campaignId, positionId) {
   if (!user) return;
   const campaign = campaignById(campaignId);
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
-  if (['CONFIRMED', 'COMPLETED'].includes(campaign.status)) {
+  if (campaign.status !== 'DRAFT') {
     return fail(res, 409, 'CAMPAIGN_LOCKED', 'The campaign is read-only');
   }
   const index = campaign.positions.findIndex((p) => p.id === positionId);
@@ -727,7 +803,68 @@ function handleDeletePosition(req, res, campaignId, positionId) {
 function handleSlots(req, res, campaignId) {
   const campaign = campaignById(campaignId);
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+  if (!['OPEN', 'CONFIRMED'].includes(campaign.status)) {
+    const user = authUser(req);
+    if (!user || user.role !== 'EXECUTIVE') {
+      return fail(res, 403, 'FORBIDDEN', 'You cannot access slots for this campaign');
+    }
+  }
   return ok(res, db.slots.filter((s) => s.campaignId === campaignId));
+}
+
+async function handleCreateSlots(req, res, campaignId) {
+  const user = requireRole(req, res, ['EXECUTIVE']);
+  if (!user) return;
+  const campaign = campaignById(campaignId);
+  if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+  if (campaign.status !== 'DRAFT') {
+    return fail(res, 409, 'CAMPAIGN_LOCKED', 'The campaign is not DRAFT');
+  }
+  const body = await readJsonBody(req, res);
+  if (!body) return;
+  if (!Array.isArray(body.slots) || body.slots.length === 0) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
+      slots: 'At least one slot is required',
+    });
+  }
+  const existing = db.slots.filter((s) => s.campaignId === campaignId);
+  for (let i = 0; i < body.slots.length; i += 1) {
+    const s = body.slots[i];
+    if (!s.startTime || !s.endTime || Date.parse(s.endTime) <= Date.parse(s.startTime) || !s.startTime.startsWith(campaign.interviewDate)) {
+      return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
+        slots: 'Invalid slot time or outside interviewDate',
+      });
+    }
+    if (existing.some((e) => overlaps(s.startTime, s.endTime, e.startTime, e.endTime))) {
+      return fail(res, 409, 'SLOT_OVERLAP', 'Slot overlaps an existing slot');
+    }
+    for (let j = i + 1; j < body.slots.length; j += 1) {
+      if (overlaps(s.startTime, s.endTime, body.slots[j].startTime, body.slots[j].endTime)) {
+        return fail(res, 409, 'SLOT_OVERLAP', 'Slots in request overlap');
+      }
+    }
+  }
+  const createdSlots = body.slots.map((s) => {
+    const slot = { id: `slot_${nextSlot}`, campaignId, startTime: s.startTime, endTime: s.endTime };
+    nextSlot += 1;
+    db.slots.push(slot);
+    return slot;
+  });
+  return created(res, createdSlots, 'Interview slots created successfully');
+}
+
+function handleDeleteSlot(req, res, campaignId, slotId) {
+  const user = requireRole(req, res, ['EXECUTIVE']);
+  if (!user) return;
+  const campaign = campaignById(campaignId);
+  if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+  if (campaign.status !== 'DRAFT') {
+    return fail(res, 409, 'CAMPAIGN_LOCKED', 'The campaign is not DRAFT');
+  }
+  const idx = db.slots.findIndex((s) => s.campaignId === campaignId && s.id === slotId);
+  if (idx === -1) return fail(res, 404, 'SLOT_NOT_FOUND', 'Slot not found');
+  db.slots.splice(idx, 1);
+  return ok(res, undefined, { message: 'Interview slot deleted successfully' });
 }
 
 async function handleSubmitApplication(req, res) {
@@ -778,14 +915,42 @@ async function handleSubmitApplication(req, res) {
   if (words.length > 300) {
     return fail(res, 400, 'MOTIVATION_TOO_LONG', 'Motivation statement must not exceed 300 words');
   }
+  let parsedSlots;
+  try {
+    parsedSlots = JSON.parse(fields.availabilitySlotIds);
+  } catch {
+    return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
+      availabilitySlotIds: 'Must be a valid JSON array of slot IDs.',
+    });
+  }
+  if (!Array.isArray(parsedSlots) || parsedSlots.length === 0) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
+      availabilitySlotIds: 'At least one interview slot must be selected.',
+    });
+  }
+  const campaignSlotIds = new Set(
+    db.slots.filter((s) => s.campaignId === fields.campaignId).map((s) => s.id)
+  );
+  if (
+    new Set(parsedSlots).size !== parsedSlots.length ||
+    parsedSlots.some((id) => !campaignSlotIds.has(id))
+  ) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
+      availabilitySlotIds: 'One or more interview slots do not exist or do not belong to this campaign.',
+    });
+  }
   const existing = db.applications.find(
     (a) => a.campaignId === fields.campaignId && a.positionId === fields.positionId && a.applicantId === user.id
   );
   if (existing) {
     return sendJson(res, 409, {
       success: false,
-      message: 'You have already applied for this position',
-      error: { code: 'APPLICATION_ALREADY_EXISTS', existingApplicationId: existing.id },
+      message: 'You have already applied for this position. Open the existing application.',
+      error: {
+        code: 'APPLICATION_ALREADY_EXISTS',
+        existingApplicationId: existing.id,
+        existingApplicationCode: applicationCode(existing),
+      },
     });
   }
   const app = {
@@ -800,6 +965,7 @@ async function handleSubmitApplication(req, res) {
     cvFileName: cv.filename,
     cvSizeBytes: cv.data.length,
     motivationStatement: fields.motivationStatement,
+    availabilitySlotIds: parsedSlots,
     status: 'PENDING',
     availabilitySlotIds: selectedSlots,
     submittedAt: now(),
@@ -809,6 +975,7 @@ async function handleSubmitApplication(req, res) {
   db.applications.push(app);
   return created(res, {
     id: app.id,
+    applicationCode: applicationCode(app),
     campaignId: app.campaignId,
     positionId: app.positionId,
     applicantId: app.applicantId,
@@ -883,6 +1050,7 @@ function handleListApplications(req, res, url) {
     success: true,
     data: items.map((a) => ({
       id: a.id,
+      applicationCode: applicationCode(a),
       applicantId: a.applicantId,
       studentId: a.studentId,
       fullName: a.fullName,
@@ -917,6 +1085,7 @@ async function handleScreening(req, res, applicationId) {
   app.reviewedAt = now();
   return ok(res, {
     id: app.id,
+    applicationCode: applicationCode(app),
     status: app.status,
     internalNotes: app.internalNotes || '',
     reviewedAt: app.reviewedAt,
@@ -955,10 +1124,10 @@ function handleExportApplications(req, res, url) {
   if (!campaignById(campaignId)) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
   const status = url.searchParams.get('status');
   const apps = applicationsOf(campaignId).filter((a) => !status || a.status === status);
-  const lines = ['id,studentId,fullName,email,position,status,submittedAt'];
+  const lines = ['applicationCode,studentId,fullName,email,positionName,status,submittedAt'];
   for (const a of apps) {
     lines.push(
-      [a.id, a.studentId, a.fullName, a.email, positionName(a.campaignId, a.positionId), a.status, a.submittedAt]
+      [applicationCode(a), a.studentId, a.fullName, a.email, positionName(a.campaignId, a.positionId), a.status, a.submittedAt]
         .map((value) => `"${String(value).replaceAll('"', '""')}"`)
         .join(',')
     );
@@ -989,14 +1158,23 @@ function handleListInterviewers(req, res, url) {
   const user = requireRole(req, res, ['EXECUTIVE']);
   if (!user) return;
   const search = (url.searchParams.get('search') || '').toLowerCase();
+  const campaignId = url.searchParams.get('campaignId');
   const positionId = url.searchParams.get('positionId');
+  if (positionId && !campaignId) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'positionId requires campaignId');
+  }
   let list = Object.values(db.interviewers);
   if (search) {
     list = list.filter((i) =>
       [i.fullName, i.email].some((value) => value.toLowerCase().includes(search))
     );
   }
-  if (positionId) list = list.filter((i) => i.assignedPositionIds.includes(positionId));
+  if (campaignId) {
+    list = list.filter((i) => interviewerAssignments(i, campaignId).length > 0);
+  }
+  if (positionId) {
+    list = list.filter((i) => i.assignedPositionIds.includes(positionId));
+  }
   const { items, pagination } = paginate(list, url);
   return sendJson(res, 200, {
     success: true,
@@ -1005,7 +1183,7 @@ function handleListInterviewers(req, res, url) {
       fullName: i.fullName,
       email: i.email,
       role: i.role,
-      assignedPositionIds: i.assignedPositionIds,
+      assignments: interviewerAssignments(i, campaignId),
     })),
     pagination,
   });
@@ -1024,7 +1202,7 @@ function handleGetInterviewer(req, res, interviewerId) {
     fullName: interviewer.fullName,
     email: interviewer.email,
     role: interviewer.role,
-    assignedPositionIds: interviewer.assignedPositionIds,
+    assignments: interviewerAssignments(interviewer),
   });
 }
 
@@ -1060,7 +1238,8 @@ async function handlePutPositions(req, res, interviewerId) {
   interviewer.assignedPositionIds = [...new Set([...otherCampaignPositions, ...body.positionIds])];
   return ok(res, {
     interviewerId: interviewer.id,
-    assignedPositionIds: interviewer.assignedPositionIds,
+    campaignId: body.campaignId,
+    positionIds: body.positionIds,
   }, { message: 'Interviewer positions updated successfully' });
 }
 
@@ -1260,7 +1439,7 @@ async function handleGenerateSchedule(req, res, campaignId) {
         conflictWith: [],
         conflictReason: null,
       })),
-      summary: { total: apps.length, proposed: 0, conflict: 0, unassigned: apps.length },
+      summary: { total: apps.length, proposed: 0, conflict: 0, unassigned: apps.length, confirmed: 0, completed: 0 },
     };
     nextInterview += apps.length;
   }
@@ -1268,7 +1447,9 @@ async function handleGenerateSchedule(req, res, campaignId) {
   db.schedule[campaignId].startTime = body.startTime;
   db.schedule[campaignId].endTime = body.endTime;
   db.schedule[campaignId].slotDuration = body.slotDuration;
-  return ok(res, db.schedule[campaignId], { message: 'Draft schedule generated' });
+  recomputeSchedule(db.schedule[campaignId]);
+  const { entries, ...meta } = db.schedule[campaignId];
+  return ok(res, meta, { message: 'Draft schedule generated' });
 }
 
 async function handlePatchEntry(req, res, entryId) {
@@ -1335,6 +1516,7 @@ function handleResolveEntry(req, res, entryId) {
   if (!interviewerId || !roomId) {
     return fail(res, 409, 'NO_AVAILABLE_SLOT', 'No interviewer or room is assigned');
   }
+  const previouslyConflicting = [...(entry.conflictWith || [])];
   const candidates = slotTimes(schedule);
   const application = applicationById(entry.applicationId);
   for (const [start, end] of candidates) {
@@ -1349,7 +1531,11 @@ function handleResolveEntry(req, res, entryId) {
       entry.endTime = end;
       entry.reason = null;
       recomputeSchedule(schedule);
-      return ok(res, entry, { message: 'Conflict resolved' });
+      const updatedEntries = [
+        entry,
+        ...schedule.entries.filter((e) => previouslyConflicting.includes(e.id)),
+      ];
+      return ok(res, { updatedEntries, summary: schedule.summary }, { message: 'Conflict resolved' });
     }
   }
   return fail(res, 409, 'NO_AVAILABLE_SLOT', 'No valid slot remains');
@@ -1415,6 +1601,7 @@ async function handleAssignEntry(req, res, campaignId) {
     return fail(res, 409, 'SCHEDULE_CONFLICT', 'The slot overlaps another assignment');
   }
   let entry = schedule.entries.find((e) => e.applicationId === app.id);
+  const wasExisting = Boolean(entry);
   if (!entry) {
     entry = {
       id: `interview_${pad(nextInterview)}`,
@@ -1441,8 +1628,12 @@ async function handleAssignEntry(req, res, campaignId) {
   entry.endTime = body.endTime;
   entry.reason = null;
   recomputeSchedule(schedule);
+  if (wasExisting) {
+    return ok(res, entry, { message: 'Unassigned entry updated' });
+  }
   return created(res, entry, 'Slot assigned');
 }
+
 
 async function handleSaveSchedule(req, res, campaignId) {
   const user = requireRole(req, res, ['EXECUTIVE']);
@@ -1513,12 +1704,12 @@ async function handlePutAssessment(req, res, interviewId) {
   }
   const found = findEntry(interviewId);
   if (!found) return fail(res, 404, 'INTERVIEW_NOT_FOUND', 'Interview not found');
-  const { schedule, entry } = found;
+  const { entry } = found;
   if (entry.interviewer?.id !== user.id) {
     return fail(res, 403, 'FORBIDDEN', 'You are not assigned to this interview');
   }
-  if (schedule.status !== 'CONFIRMED' || entry.status !== 'COMPLETED') {
-    return fail(res, 409, 'INTERVIEW_NOT_COMPLETED', 'The interview is not completed yet');
+  if (entry.status !== 'COMPLETED') {
+    return fail(res, 409, 'INTERVIEW_NOT_COMPLETED', 'The interview has not been completed');
   }
   const body = await readJsonBody(req, res);
   if (!body) return;
@@ -1541,20 +1732,20 @@ async function handlePutAssessment(req, res, interviewId) {
     assessment.recommendation = body.recommendation;
     assessment.comments = body.comments || '';
     assessment.submittedAt = now();
-  } else {
-    assessment = {
-      id: `assessment_${pad(nextAssessment)}`,
-      interviewId,
-      applicationId: entry.applicationId,
-      interviewerId: user.id,
-      score: body.score,
-      recommendation: body.recommendation,
-      comments: body.comments || '',
-      submittedAt: now(),
-    };
-    nextAssessment += 1;
-    db.assessments.push(assessment);
+    return ok(res, assessment, { message: 'Assessment replaced successfully' });
   }
+  assessment = {
+    id: `assessment_${pad(nextAssessment)}`,
+    interviewId,
+    applicationId: entry.applicationId,
+    interviewerId: user.id,
+    score: body.score,
+    recommendation: body.recommendation,
+    comments: body.comments || '',
+    submittedAt: now(),
+  };
+  nextAssessment += 1;
+  db.assessments.push(assessment);
   return ok(res, assessment, { message: 'Assessment saved' });
 }
 
@@ -1598,10 +1789,17 @@ function handleGetResult(req, res, applicationId) {
   if (user.role === 'INTERVIEWER') {
     return fail(res, 403, 'FORBIDDEN', 'You cannot access final results');
   }
-  if (user.role === 'APPLICANT' && !db.results[applicationId]?.published) {
-    return ok(res, { applicationId, status: 'PENDING', published: false, decidedAt: null, publishedAt: null });
+  const result = resultFor(applicationId);
+  if (user.role === 'APPLICANT' && !result.published) {
+    return ok(res, {
+      applicationId,
+      status: 'PENDING',
+      published: false,
+      decidedAt: null,
+      publishedAt: null,
+    });
   }
-  return ok(res, resultFor(applicationId));
+  return ok(res, result);
 }
 
 async function handlePutResult(req, res, applicationId) {
@@ -1642,23 +1840,25 @@ function handlePublishResult(req, res, applicationId) {
     return fail(res, 409, 'RESULT_NOT_RECORDED', 'No final result has been recorded');
   }
   if (result.published) {
-    return fail(res, 409, 'RESULT_ALREADY_PUBLISHED', 'The result is already published');
+    return ok(res, result, { message: 'Result already published' });
   }
   if (!resultEligibility(res, app)) return;
   result.published = true;
   result.publishedAt = now();
-  const notification = {
-    id: `notification_${pad(nextNotification)}`,
-    type: 'RESULT_PUBLISHED',
-    title: 'Kết quả tuyển thành viên',
-    message: `Đơn ${applicationCode(app)} của bạn đã có kết quả: ${result.status}.`,
-    applicationId,
-    createdAt: result.publishedAt,
-    read: false,
-    applicantId: app.applicantId,
-  };
-  nextNotification += 1;
-  db.notifications.push(notification);
+  if (!db.notifications.some((n) => n.applicationId === applicationId && n.type === 'RESULT_PUBLISHED')) {
+    const notification = {
+      id: `notification_${pad(nextNotification)}`,
+      type: 'RESULT_PUBLISHED',
+      title: 'Kết quả tuyển thành viên',
+      message: `Đơn ${applicationCode(app)} của bạn đã có kết quả: ${result.status}.`,
+      applicationId,
+      createdAt: result.publishedAt,
+      read: false,
+      applicantId: app.applicantId,
+    };
+    nextNotification += 1;
+    db.notifications.push(notification);
+  }
   return ok(res, result, { message: 'Result published' });
 }
 
@@ -1683,10 +1883,10 @@ async function handlePatchNotification(req, res, notificationId) {
   if (!body) return;
   if (body.read !== true) {
     return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
-      read: 'Must be a boolean',
+      read: 'Must be true',
     });
   }
-  notification.read = body.read;
+  notification.read = true;
   return ok(res, publicNotification(notification), { message: 'Notification updated' });
 }
 
@@ -1700,9 +1900,13 @@ const routes = [
   ['GET', /^\/api\/campaigns\/?$/, (req, res, m, url) => handleListCampaigns(req, res, url)],
   ['POST', /^\/api\/campaigns\/?$/, (req, res) => handleCreateCampaign(req, res)],
   ['GET', /^\/api\/campaigns\/([^/]+)\/slots\/?$/, (req, res, m) => handleSlots(req, res, decodeURIComponent(m[1]))],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/slots\/?$/, (req, res, m) => handleCreateSlots(req, res, decodeURIComponent(m[1]))],
+  ['DELETE', /^\/api\/campaigns\/([^/]+)\/slots\/([^/]+)\/?$/, (req, res, m) => handleDeleteSlot(req, res, decodeURIComponent(m[1]), decodeURIComponent(m[2]))],
   ['GET', /^\/api\/campaigns\/([^/]+)\/schedule\/export\/?$/, (req, res, m) => handleExportSchedule(req, res, decodeURIComponent(m[1]))],
   ['GET', /^\/api\/campaigns\/([^/]+)\/schedule\/?$/, (req, res, m) => handleGetSchedule(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/generate\/?$/, (req, res, m) => handleGenerateSchedule(req, res, decodeURIComponent(m[1]))],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/resolve\/?$/, (req, res, m) => handleResolveEntry(req, res, decodeURIComponent(m[2]))],
+  ['PATCH', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/?$/, (req, res, m) => handlePatchEntry(req, res, decodeURIComponent(m[2]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/?$/, (req, res, m) => handleAssignEntry(req, res, decodeURIComponent(m[1]))],
   ['PATCH', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/?$/, (req, res, m) => {
     const found = findEntry(decodeURIComponent(m[2]));
@@ -1719,6 +1923,7 @@ const routes = [
   ['POST', /^\/api\/campaigns\/([^/]+)\/open\/?$/, (req, res, m) => handleOpenCampaign(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/close\/?$/, (req, res, m) => handleCloseCampaign(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/confirm\/?$/, (req, res, m) => handleConfirmCampaign(req, res, decodeURIComponent(m[1]))],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/complete\/?$/, (req, res, m) => handleCompleteCampaign(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/positions\/?$/, (req, res, m) => handleAddPosition(req, res, decodeURIComponent(m[1]))],
   ['PATCH', /^\/api\/campaigns\/([^/]+)\/positions\/([^/]+)\/?$/, (req, res, m) => handleUpdatePosition(req, res, decodeURIComponent(m[1]), decodeURIComponent(m[2]))],
   ['DELETE', /^\/api\/campaigns\/([^/]+)\/positions\/([^/]+)\/?$/, (req, res, m) => handleDeletePosition(req, res, decodeURIComponent(m[1]), decodeURIComponent(m[2]))],
@@ -1737,9 +1942,9 @@ const routes = [
   ['GET', /^\/api\/applications\/?$/, (req, res, m, url) => handleListApplications(req, res, url)],
   ['GET', /^\/api\/applications\/([^/]+)\/?$/, (req, res, m) => handleGetApplication(req, res, decodeURIComponent(m[1]))],
 
-  ['GET', /^\/api\/interviewers\/?$/, (req, res, m, url) => handleListInterviewers(req, res, url)],
   ['GET', /^\/api\/interviewers\/me\/assignments\/?$/, (req, res) => handleMyAssignments(req, res)],
   ['GET', /^\/api\/interviewers\/me\/interviews\/?$/, (req, res, m, url) => handleMyInterviews(req, res, url)],
+  ['GET', /^\/api\/interviewers\/?$/, (req, res, m, url) => handleListInterviewers(req, res, url)],
   ['GET', /^\/api\/interviewers\/([^/]+)\/availability\/?$/, (req, res, m, url) => handleGetAvailability(req, res, decodeURIComponent(m[1]), url)],
   ['PUT', /^\/api\/interviewers\/([^/]+)\/availability\/?$/, (req, res, m) => handlePutAvailability(req, res, decodeURIComponent(m[1]))],
   ['PUT', /^\/api\/interviewers\/([^/]+)\/positions\/?$/, (req, res, m) => handlePutPositions(req, res, decodeURIComponent(m[1]))],
