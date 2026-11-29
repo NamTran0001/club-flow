@@ -388,22 +388,13 @@ Content-Type: application/json
       "email": "studenta@clubflow.test",
       "status": "SHORTLISTED",
       "submittedAt": "2026-10-18T09:15:00+07:00",
-      "interview": {
-        "id": "interview_001",
-        "status": "CONFIRMED",
-        "startTime": "2026-11-05T09:00:00+07:00",
-        "endTime": "2026-11-05T09:20:00+07:00",
-        "room": {
-          "id": "room_a",
-          "name": "Phòng A"
-        }
-      }
+      "interview": null
     }
   ],
   "pagination": {
     "page": 1,
     "limit": 10,
-    "totalItems": 1,
+    "totalItems": 2,
     "totalPages": 1
   }
 }
@@ -458,19 +449,10 @@ Content-Type: application/json
     "cvFileName": "A01-NguyenMinhAnh-CV.pdf",
     "cvSizeBytes": 1468006,
     "motivationStatement": "Em đã có kinh nghiệm quản lý fanpage học thuật và mong muốn tham gia Ban Nội dung.",
-    "availabilitySlotIds": ["slot_001", "slot_002"],
+    "availabilitySlotIds": ["slot_001", "slot_003"],
     "status": "SHORTLISTED",
     "submittedAt": "2026-10-18T09:15:00+07:00",
-    "interview": {
-      "id": "interview_001",
-      "status": "CONFIRMED",
-      "startTime": "2026-11-05T09:00:00+07:00",
-      "endTime": "2026-11-05T09:20:00+07:00",
-      "room": {
-        "id": "room_a",
-        "name": "Phòng A"
-      }
-    }
+    "interview": null
   }
 }
 ```
@@ -503,20 +485,11 @@ Content-Type: application/json
     "cvFileName": "A01-NguyenMinhAnh-CV.pdf",
     "cvSizeBytes": 1468006,
     "motivationStatement": "Em đã có kinh nghiệm quản lý fanpage học thuật và mong muốn tham gia Ban Nội dung.",
-    "availabilitySlotIds": ["slot_001", "slot_002"],
+    "availabilitySlotIds": ["slot_001", "slot_003"],
     "status": "SHORTLISTED",
     "submittedAt": "2026-10-18T09:15:00+07:00",
     "internalNotes": "Portfolio tốt, phù hợp định hướng nội dung.",
-    "interview": {
-      "id": "interview_001",
-      "status": "CONFIRMED",
-      "startTime": "2026-11-05T09:00:00+07:00",
-      "endTime": "2026-11-05T09:20:00+07:00",
-      "room": {
-        "id": "room_a",
-        "name": "Phòng A"
-      }
-    }
+    "interview": null
   }
 }
 ```
@@ -625,13 +598,13 @@ Content-Type: application/json
 ### Example
 
 ```http
-PATCH /api/applications/application_006/screening
+PATCH /api/applications/application_007/screening
 Authorization: Bearer {{token:exec}}
 Content-Type: application/json
 
 {
-  "status": "SHORTLISTED",
-  "internalNotes": "Kinh nghiệm viết bài tốt; chuyển sang phỏng vấn."
+  "status": "REJECTED",
+  "internalNotes": "Chưa đáp ứng yêu cầu viết."
 }
 ```
 
@@ -643,10 +616,10 @@ Content-Type: application/json
   "success": true,
   "message": "Application screening updated successfully",
   "data": {
-    "id": "application_006",
-    "applicationCode": "A06",
-    "status": "SHORTLISTED",
-    "internalNotes": "Kinh nghiệm viết bài tốt; chuyển sang phỏng vấn.",
+    "id": "application_007",
+    "applicationCode": "A07",
+    "status": "REJECTED",
+    "internalNotes": "Chưa đáp ứng yêu cầu viết.",
     "reviewedAt": "2026-10-20T14:30:00+07:00"
   }
 }
@@ -686,15 +659,15 @@ Content-Type: application/json
   "success": true,
   "data": {
     "campaignId": "campaign_001",
-    "totalApplications": 8,
-    "pending": 2,
+    "totalApplications": 9,
+    "pending": 3,
     "shortlisted": 5,
     "rejected": 1
   }
 }
 ```
 
-The statistics count all applications matching the campaign, regardless of pagination. For the shared `campaign_001` example data, the expected totals are 8 applications: 2 `PENDING`, 5 `SHORTLISTED` and 1 `REJECTED`.
+The statistics count all applications matching the campaign, regardless of pagination. The preceding successful submission adds A09 to the eight seeded records; the screening example repeats A07's existing `REJECTED` decision, so the contract-check state contains 9 applications: 3 `PENDING`, 5 `SHORTLISTED` and 1 `REJECTED`.
 
 ### Errors
 
