@@ -219,9 +219,11 @@ function applicationCode(app) {
   const number = Number(app.id.replace('application_', ''));
   return `A${String(number).padStart(2, '0')}`;
 }
-function interviewForApplication(appId) {
-  const entry = allEntries().find(
-    (e) => e.applicationId === appId && e.startTime && e.room
+function confirmedInterviewFor(app) {
+  const schedule = scheduleFor(app.campaignId);
+  if (schedule?.status !== 'CONFIRMED') return null;
+  const entry = schedule.entries.find((item) =>
+    item.applicationId === app.id && ['CONFIRMED', 'COMPLETED'].includes(item.status)
   );
   if (!entry) return null;
   return {
@@ -245,7 +247,7 @@ function applicationSummary(app) {
     email: app.email,
     status: app.status,
     submittedAt: app.submittedAt,
-    interview: interviewForApplication(app.id),
+    interview: confirmedInterviewFor(app),
   };
 }
 function applicationDetails(app, includeNotes) {
@@ -267,7 +269,7 @@ function applicationDetails(app, includeNotes) {
     availabilitySlotIds: app.availabilitySlotIds || ['slot_001', 'slot_002'],
     status: app.status,
     submittedAt: app.submittedAt,
-    interview: interviewForApplication(app.id),
+    interview: confirmedInterviewFor(app),
   };
   if (includeNotes) data.internalNotes = app.internalNotes || '';
   return data;
@@ -332,6 +334,18 @@ function applicantBusy(applicationId, start, end, exceptId) {
       overlaps(start, end, e.startTime, e.endTime)
     );
   });
+}
+function applicantAvailable(app, start, end) {
+  return (app.availabilitySlotIds || []).some((id) => {
+    const slot = db.slots.find((item) => item.id === id && item.campaignId === app.campaignId);
+    return slot && Date.parse(slot.startTime) <= Date.parse(start) && Date.parse(end) <= Date.parse(slot.endTime);
+  });
+}
+function interviewerAvailable(interviewerId, campaignId, start, end) {
+  return db.interviewers[interviewerId]?.availability.some((slot) =>
+    slot.campaignId === campaignId && slot.isAvailable &&
+    Date.parse(slot.startTime) <= Date.parse(start) && Date.parse(end) <= Date.parse(slot.endTime)
+  );
 }
 function recomputeSchedule(schedule) {
   if (schedule.status === 'CONFIRMED') {
@@ -876,6 +890,14 @@ async function handleSubmitApplication(req, res) {
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
   const position = positionOf(campaign, fields.positionId);
   if (!position) return fail(res, 404, 'POSITION_NOT_FOUND', 'Position not found');
+  let selectedSlots;
+  try { selectedSlots = JSON.parse(fields.availabilitySlotIds); } catch { selectedSlots = null; }
+  if (!Array.isArray(selectedSlots) || !selectedSlots.length ||
+      selectedSlots.some((id) => !db.slots.some((slot) => slot.id === id && slot.campaignId === campaign.id))) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'Invalid availability slots', {
+      availabilitySlotIds: 'Choose at least one slot from this campaign',
+    });
+  }
   if (campaign.status !== 'OPEN') {
     return fail(res, 409, 'CAMPAIGN_CLOSED', 'The campaign is not accepting applications');
   }
@@ -945,6 +967,7 @@ async function handleSubmitApplication(req, res) {
     motivationStatement: fields.motivationStatement,
     availabilitySlotIds: parsedSlots,
     status: 'PENDING',
+    availabilitySlotIds: selectedSlots,
     submittedAt: now(),
     internalNotes: '',
   };
@@ -1317,7 +1340,7 @@ function handleMyInterviews(req, res, url) {
   const dateFilter = url.searchParams.get('date');
   const items = allEntries().filter((entry) => {
     if (entry.interviewer?.id !== user.id) return false;
-    if (!entry.startTime) return false;
+    if (entry.status !== 'CONFIRMED' && entry.status !== 'COMPLETED') return false;
     if (campaignFilter) {
       const schedule = Object.values(db.schedule).find((s) => s.entries.includes(entry));
       if (schedule?.campaignId !== campaignFilter) return false;
@@ -1452,6 +1475,14 @@ async function handlePatchEntry(req, res, entryId) {
       startTime: 'Must be on the campaign interview date',
     });
   }
+  const application = applicationById(entry.applicationId);
+  const selectedInterviewerId = body.interviewerId || entry.interviewer?.id;
+  if (!applicantAvailable(application, start, end)) {
+    return fail(res, 409, 'NO_AVAILABLE_SLOT', 'The applicant is not available at this time');
+  }
+  if (selectedInterviewerId && !interviewerAvailable(selectedInterviewerId, schedule.campaignId, start, end)) {
+    return fail(res, 409, 'NO_AVAILABLE_SLOT', 'The interviewer is not available at this time');
+  }
   if (body.interviewerId) {
     const interviewer = db.interviewers[body.interviewerId];
     if (!interviewer) return fail(res, 404, 'INTERVIEWER_NOT_FOUND', 'Interviewer not found');
@@ -1487,8 +1518,11 @@ function handleResolveEntry(req, res, entryId) {
   }
   const previouslyConflicting = [...(entry.conflictWith || [])];
   const candidates = slotTimes(schedule);
+  const application = applicationById(entry.applicationId);
   for (const [start, end] of candidates) {
     if (
+      applicantAvailable(application, start, end) &&
+      interviewerAvailable(interviewerId, schedule.campaignId, start, end) &&
       !applicantBusy(entry.applicationId, start, end, entry.id) &&
       !interviewerBusy(interviewerId, start, end, entry.id) &&
       !roomBusy(roomId, start, end, entry.id)
@@ -1505,6 +1539,24 @@ function handleResolveEntry(req, res, entryId) {
     }
   }
   return fail(res, 409, 'NO_AVAILABLE_SLOT', 'No valid slot remains');
+}
+
+function handleCompleteEntry(req, res, campaignId, entryId) {
+  const user = requireRole(req, res, ['EXECUTIVE', 'INTERVIEWER']);
+  if (!user) return;
+  const schedule = scheduleFor(campaignId);
+  if (!schedule) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign schedule not found');
+  const entry = schedule.entries.find((item) => item.id === entryId);
+  if (!entry) return fail(res, 404, 'ENTRY_NOT_FOUND', 'Interview not found');
+  if (user.role === 'INTERVIEWER' && entry.interviewer?.id !== user.id) {
+    return fail(res, 403, 'FORBIDDEN', 'You are not assigned to this interview');
+  }
+  if (schedule.status !== 'CONFIRMED') return fail(res, 409, 'SCHEDULE_NOT_CONFIRMED', 'Schedule is not confirmed');
+  if (entry.status === 'COMPLETED') return fail(res, 409, 'INTERVIEW_ALREADY_COMPLETED', 'Interview already completed');
+  if (entry.status !== 'CONFIRMED') return fail(res, 409, 'SCHEDULE_NOT_CONFIRMED', 'Interview is not confirmed');
+  if (Date.parse(entry.endTime) > Date.now()) return fail(res, 409, 'INTERVIEW_NOT_STARTED', 'Interview has not ended');
+  entry.status = 'COMPLETED';
+  return ok(res, entry, { message: 'Interview completed' });
 }
 
 async function handleAssignEntry(req, res, campaignId) {
@@ -1533,6 +1585,13 @@ async function handleAssignEntry(req, res, campaignId) {
     return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', {
       endTime: 'Must be after startTime',
     });
+  }
+  if (app.campaignId !== campaignId) {
+    return fail(res, 404, 'APPLICATION_NOT_FOUND', 'Application does not belong to this campaign');
+  }
+  if (!applicantAvailable(app, body.startTime, body.endTime) ||
+      !interviewerAvailable(interviewer.id, campaignId, body.startTime, body.endTime)) {
+    return fail(res, 409, 'NO_AVAILABLE_SLOT', 'Applicant and interviewer must both be available');
   }
   if (
     applicantBusy(app.id, body.startTime, body.endTime) ||
@@ -1575,30 +1634,6 @@ async function handleAssignEntry(req, res, campaignId) {
   return created(res, entry, 'Slot assigned');
 }
 
-function handleCompleteEntry(req, res, campaignId, entryId) {
-  const user = requireRole(req, res, ['EXECUTIVE', 'INTERVIEWER']);
-  if (!user) return;
-  const found = findEntry(entryId);
-  if (!found || found.schedule.campaignId !== campaignId) {
-    return fail(res, 404, 'ENTRY_NOT_FOUND', 'Schedule entry not found');
-  }
-  const { schedule, entry } = found;
-  if (user.role === 'INTERVIEWER' && entry.interviewer?.id !== user.id) {
-    return fail(res, 403, 'FORBIDDEN', 'You are not assigned to this interview');
-  }
-  entry.status = 'COMPLETED';
-  recomputeSchedule(schedule);
-  return ok(res, {
-    id: entry.id,
-    applicationId: entry.applicationId,
-    applicationCode: entry.applicationCode,
-    status: entry.status,
-    startTime: entry.startTime,
-    endTime: entry.endTime,
-    interviewer: entry.interviewer,
-    room: entry.room,
-  }, { message: 'Interview marked as completed' });
-}
 
 async function handleSaveSchedule(req, res, campaignId) {
   const user = requireRole(req, res, ['EXECUTIVE']);
@@ -1726,6 +1761,23 @@ function resultFor(applicationId) {
   );
 }
 
+function resultEligibility(res, app) {
+  if (app.status !== 'SHORTLISTED') {
+    fail(res, 409, 'APPLICATION_NOT_ELIGIBLE', 'The application is not shortlisted');
+    return false;
+  }
+  const entry = allEntries().find((item) => item.applicationId === app.id && item.status === 'COMPLETED');
+  if (!entry) {
+    fail(res, 409, 'INTERVIEW_NOT_COMPLETED', 'The interview has not been completed');
+    return false;
+  }
+  if (!db.assessments.some((item) => item.interviewId === entry.id && item.applicationId === app.id)) {
+    fail(res, 409, 'ASSESSMENT_NOT_SUBMITTED', 'The assessment has not been submitted');
+    return false;
+  }
+  return true;
+}
+
 function handleGetResult(req, res, applicationId) {
   const user = requireUser(req, res);
   if (!user) return;
@@ -1766,6 +1818,7 @@ async function handlePutResult(req, res, applicationId) {
       status: 'Must be PASS or FAIL',
     });
   }
+  if (!resultEligibility(res, app)) return;
   const result = {
     applicationId,
     status: body.status,
@@ -1789,6 +1842,7 @@ function handlePublishResult(req, res, applicationId) {
   if (result.published) {
     return ok(res, result, { message: 'Result already published' });
   }
+  if (!resultEligibility(res, app)) return;
   result.published = true;
   result.publishedAt = now();
   if (!db.notifications.some((n) => n.applicationId === applicationId && n.type === 'RESULT_PUBLISHED')) {
@@ -1852,9 +1906,19 @@ const routes = [
   ['GET', /^\/api\/campaigns\/([^/]+)\/schedule\/?$/, (req, res, m) => handleGetSchedule(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/generate\/?$/, (req, res, m) => handleGenerateSchedule(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/resolve\/?$/, (req, res, m) => handleResolveEntry(req, res, decodeURIComponent(m[2]))],
-  ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/complete\/?$/, (req, res, m) => handleCompleteEntry(req, res, decodeURIComponent(m[1]), decodeURIComponent(m[2]))],
   ['PATCH', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/?$/, (req, res, m) => handlePatchEntry(req, res, decodeURIComponent(m[2]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/?$/, (req, res, m) => handleAssignEntry(req, res, decodeURIComponent(m[1]))],
+  ['PATCH', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/?$/, (req, res, m) => {
+    const found = findEntry(decodeURIComponent(m[2]));
+    if (found?.schedule.campaignId !== decodeURIComponent(m[1])) return fail(res, 404, 'ENTRY_NOT_FOUND', 'Schedule entry not found');
+    return handlePatchEntry(req, res, decodeURIComponent(m[2]));
+  }],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/resolve\/?$/, (req, res, m) => {
+    const found = findEntry(decodeURIComponent(m[2]));
+    if (found?.schedule.campaignId !== decodeURIComponent(m[1])) return fail(res, 404, 'ENTRY_NOT_FOUND', 'Schedule entry not found');
+    return handleResolveEntry(req, res, decodeURIComponent(m[2]));
+  }],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/schedule\/entries\/([^/]+)\/complete\/?$/, (req, res, m) => handleCompleteEntry(req, res, decodeURIComponent(m[1]), decodeURIComponent(m[2]))],
   ['PUT', /^\/api\/campaigns\/([^/]+)\/schedule\/?$/, (req, res, m) => handleSaveSchedule(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/open\/?$/, (req, res, m) => handleOpenCampaign(req, res, decodeURIComponent(m[1]))],
   ['POST', /^\/api\/campaigns\/([^/]+)\/close\/?$/, (req, res, m) => handleCloseCampaign(req, res, decodeURIComponent(m[1]))],
