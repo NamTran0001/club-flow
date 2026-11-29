@@ -1,49 +1,49 @@
-# Project Rules & AI Assistant Constraints (ClubFlow — PA#2)
+# ClubFlow PA#3 — Project Rules for AI Assistants (`AGENTS.md`)
 
-## 1. Tech Stack & Architecture
-- **Stack:** Static HTML5 (`index.html`, `review.html`, `interview.html`) and plain CSS (`styles.css`).
-- **No JavaScript Dependency:** All pages are graded with JavaScript disabled (`Disable JavaScript` in DevTools) and offline. Every piece of content, including application review details/drawers, must be visible and readable without JavaScript.
-- **No External Dependencies:** Do not load external CSS frameworks, web fonts, or icon libraries from CDNs.
+## 1. Tech Stack & Project Structure
+- **Client (`client/`):** React 18 (`^18.3.1`), Vite 6 (`^6.0.0`), React Router (`react-router-dom ^7.18.7` with `BrowserRouter`), and bundled Plain CSS (continuing the PA#2 design system).
+- **Mock API (`mock/`):** `mock/server.mjs` and `mock/data/` using Node.js built-in modules only (`PORT=3001`, `MOCK_MODE=normal|slow|error|empty`).
+- **API Contract (`docs/api/`):** Authoritative specification (`README.md`, `auth.md`, `campaigns.md`, `applications.md`, `interviewers.md`, `schedules.md`, `assessments.md`, `results.md`, `notifications.md`).
+- **Proxy:** `client/vite.config.js` proxies `/api` to `http://localhost:3001` in both `server.proxy` and `preview.proxy`.
 
-## 2. Spacing Scale & Typography System
-- **Spacing Scale (Custom Properties in `:root`):**
-  - `--space-1`: `4px`
-  - `--space-2`: `8px`
-  - `--space-3`: `12px`
-  - `--space-4`: `16px`
-  - `--space-5`: `20px`
-  - `--space-6`: `24px`
-  - `--space-8`: `32px`
-  - `--space-10`: `40px`
-- **Typography:** Base body font size must be `16px` (`1rem`) with `1.55` line-height.
-- **Color Contrast:** All text and interactive controls must pass WCAG AA `4.5:1` contrast ratio.
+## 2. API Contract & Data Rules
+- **Contract-first:** `docs/api/` is the single source of truth. Call ONLY endpoints documented in `docs/api/`.
+- **Single API client:** All HTTP requests MUST go through `apiRequest` in `client/src/api/client.js` using relative paths (e.g., `/campaigns`, `/applications`) — never hardcode `http://localhost:3001` or call raw `fetch` directly inside components.
+- **Zero hardcoded data:** Never hardcode campaigns, positions, applications, statistics, interviewers, rooms, slots, or schedules in React components. Every displayed value and count must come from the API response.
+- **Required data states:** Every screen or panel that fetches data MUST implement:
+  1. **Loading state** (visible indicator while waiting, tested in `MOCK_MODE=slow`).
+  2. **Error state** with a working **Retry** button that re-fetches without reloading the page (tested in `MOCK_MODE=error`).
+  3. **Empty state** showing a clear message and `0` counts, never a blank area or crash (tested in `MOCK_MODE=empty`).
+- **Request hygiene:** Fetch once per resource needed; debounce or cancel search requests so typing does not spam the mock.
 
-## 3. Responsive & Mobile-First Rules
-- **Target Widths:** Must work seamlessly at `360px`, `768px`, and `1280px` with zero horizontal page scroll (`document.documentElement.scrollWidth > document.documentElement.clientWidth` must be `false`).
-- **Breakpoints:**
-  - Base (`0px–767px`): Single-column mobile-first layout (`360px` target).
-  - Tablet (`@media (min-width: 768px)`): 2-column form grids, 4-column stat cards, 3-column summaries.
-  - Desktop (`@media (min-width: 1024px)`): 3-column position cards on `index.html`, side-by-side 2-column table + drawer workspace on `review.html` (`1280px` target).
-- **Tap Targets:** All standalone `<button>`, `<a class="btn">`, `<summary>`, and navigation links must have `min-height: 44px`.
+## 3. Routing, Auth & Shared State
+- **Auth context:** Always read the signed-in user and token via `useAuth()` from `client/src/auth/AuthContext.jsx` and protect routes with `ProtectedRoute` from `client/src/auth/ProtectedRoute.jsx`.
+- **Direct route access:** Every route listed in `FRONTEND.md` must work when opened directly by URL or after a browser reload (never rely solely on router state passed from a previous click).
+- **In-place updates:** After mutations (saving drafts, publishing, shortlisting/rejecting, updating interview setup), update UI state from the API response without reloading the page. On Application Review (C7), closing the detail drawer must preserve active search/filter/sort/page state.
 
-## 4. Semantic HTML & Validation Rules
-- **Landmarks:** Every page must include `<header>`, `<nav>`, `<main id="main">`, and `<footer>`.
-- **Headings:** Exactly one `<h1>` per page. Heading levels (`<h1>` -> `<h2>` -> `<h3>`) must never skip a level.
-- **Forms & Controls:** Every `<input>`, `<select>`, and `<textarea>` must have an explicit, visible `<label for="...">`.
-- **Links vs. Buttons:** Navigating between pages in the main flow (`index.html` -> `review.html` -> `interview.html`) must use relative `<a href="...">` links or `<form action="...">` submit buttons. In-page actions use `<button type="button">`.
-- **Validation:** 0 errors in the W3C Nu Html Checker (`validator.w3.org/nu`).
+## 4. Forms & Validation
+- Every input, select, and textarea must have a visible `<label htmlFor="...">`.
+- Validate required fields and contract limits on the client before submitting; show one error message per field next to that field (associated via `aria-describedby` / `aria-invalid`).
+- Map `400 VALIDATION_ERROR` `error.details` from the API onto the matching form fields.
+- Preserve all user-entered values after a validation or server error.
+- Disable the submit button while a request is in flight to prevent double submission.
 
-## 5. Never List (Strictly Forbidden)
-- **NEVER** use `!important` in `styles.css`.
-- **NEVER** use arbitrary spacing magic numbers outside the defined `--space-*` scale.
-- **NEVER** use `overflow-x: hidden` on `html`, `body`, or main page wrappers to mask horizontal overflow (use `.table-scroll` with `overflow-x: auto` around wide data tables only).
-- **NEVER** use fixed pixel widths (`width: 500px`) that exceed `360px`.
-- **NEVER** use `<div>` or `<span>` as interactive buttons or links.
-- **NEVER** include any problem from the ClubFlow "Fix these" list:
-  - No mismatched dates across screens (use Oct 15 – Oct 30, 2026 for applications, and Nov 5, 2026 for interviews everywhere).
-  - No wrong page titles on Screen 2.
-  - No overlapping people between Applicants and Interviewers.
-  - No mismatch between summary/footer counts and table rows on Screen 3.
-  - No fake conflict on Screen 3 (conflict rows must genuinely overlap in time/person/room).
-  - No "Verified" / "Verified Student" / "100% verified" badges or text.
-  - No template footer links ("© 2025 ClubFlow", "Privacy Policy", "Terms of Service", "Support Center").
+## 5. Responsive, Semantic & "Fix These" Rules (from PA#2)
+- **Viewports:** Usable at `360px`, `768px`, and `1280px` with zero horizontal page scroll (`document.documentElement.scrollWidth <= document.documentElement.clientWidth`). Wide tables must scroll inside a `.table-scroll` wrapper.
+- **Tap targets:** Standalone buttons and links must be at least `44px` tall at `360px`.
+- **Semantics & Validity:** Use `<header>`, `<nav>`, `<main>`, and `<footer>`, exactly one `<h1>` per screen, no skipped heading levels, `<button>` for actions, and `<Link>` / `<a href>` for navigation. Rendered HTML must pass W3C Nu Html Checker with 0 errors.
+- **Fix These list (strictly forbidden):**
+  - Conflicting timelines across screens (keep one consistent timeline from the API).
+  - Wrong page titles (each screen must show its own accurate title).
+  - Review drawer covering the application list (both must stay readable at every width).
+  - Hardcoded counts that do not match the table rows.
+  - Overlapping applicant and interviewer names.
+  - Any mention of "verified" student credentials/attachments.
+  - Template footer text (`© 2025 ClubFlow`, Privacy Policy, Terms of Service, Support Center).
+
+## 6. Never List
+- **NEVER** edit any file inside `docs/api/` or `mock/` unless explicitly instructed by the team. If an endpoint or field appears to be missing, STOP and report it instead of changing the contract or mock.
+- **NEVER** install new npm packages (`package.json`) without asking the team first.
+- **NEVER** use external CDNs, Google Fonts, or absolute API URLs (`http://localhost:3001/...`).
+- **NEVER** use `!important` in CSS or build interactive controls out of `<div>` / `<span>`.
+- **NEVER** expose `internalNotes` to Applicant or Interviewer views.
