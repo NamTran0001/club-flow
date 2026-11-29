@@ -25,3 +25,17 @@
 - **Request:** Build `interview.html` for the 5 Shortlisted applications (`A01`–`A05`) on `2026-11-05` with interviewer/room lists, draft schedule table, conflict detection, and confirmation gate.
 - **Changed:** The first draft had `4 Proposed`, `1 Unassigned`, and `0 Conflict`, and omitted the per-row Action column (`Edit`, `Resolve`, `+ Assign Slot`). Caught when cross-checking against Section 3.2 (Step 4) and Section 3.4 of the ClubFlow brief. We updated the schedule so student `Nguyễn Minh Anh` has both `A01` and `A02` scheduled at `09:00–09:20` on `05/11/2026`, creating a genuine 2-row student overlap (`2 Proposed + 2 Conflict + 1 Unassigned = 5 Shortlisted`) and added the `Thao tác` action column.
 - **Rejected:** Rejected sample interviewer names that overlapped with applicant names (`Trần Gia Huy`, `Hoàng Thảo Vy`).
+
+## PA#3
+
+## Entry 5 — Unblock C10 → C11 Results Workflow (mock server seed data)
+- **Tool:** Claude Code
+- **Request:** Make the complete C10 → C11 workflow functional using the existing mock server; interviewer completes an assigned interview and submits an assessment; Executive records and publishes a result; Applicant retrieves the published result.
+- **Changed:** Added one deterministic seed availability slot (`availability_022`, 09:00–09:20 on `campaign_001`) for interviewer `u-int-tech` in `mock/data/interviewers.json`, so `application_005`/A05 has a common slot and the schedule can be confirmed, letting interviews reach `COMPLETED`. No handler or contract changes; business rules and 409/403 guards preserved. Verified the full workflow end-to-end with actual HTTP requests (all steps passed) and `contract-check.mjs` 66/66 on a fresh mock.
+- **Rejected:** Did not add hardcoded successful responses or bypass business rules; did not modify `mock/server.mjs`, `docs/api/`, or frontend code.
+
+## Entry 6 — Frontend Compliance Fixes (raw fetch, implicit labels, missing API functions)
+- **Tool:** Claude Code
+- **Request:** Replace raw `fetch` in `ExecApplicationsPage.jsx` with the centralized API client; add missing API functions (`getStatistics`, `exportApplications`, `getCv`); replace implicit labels with explicit `htmlFor`/`id` associations in the affected pages.
+- **Changed:** Replaced two raw `fetch` calls in `ExecApplicationsPage.jsx` with `exportApplications`/`getCv` via `apiRequest`/`apiBlobRequest`; `loadMeta` now uses `getCampaign`/`getStatistics`; removed unused `useAuth`/`token`. Added `getStatistics`, `exportApplications`, `getCv` to `client/src/api/applications.js`. Converted wrapped `<label>` controls to explicit `htmlFor`/`id` associations in `ExecutiveSchedulePage.jsx`, `ExecutiveResultsPage.jsx`, and `InterviewerInterviewsPage.jsx`.
+- **Rejected:** Did not add `exportSchedule` (no schedule-export functionality exists on the Executive schedule page); did not change page layouts, business logic, API contracts, or mock data. Build verified with `npm run build` (72 modules transformed, exit 0).

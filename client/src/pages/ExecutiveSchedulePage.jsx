@@ -50,10 +50,18 @@ export function ExecutiveSchedulePage() {
     {(state === 'ready' || state === 'empty') && <>
       {schedule?.status !== 'CONFIRMED' && <section className="panel tv3-section" aria-labelledby="generate-title"><h2 id="generate-title">Tạo lịch nháp</h2>
         <div className="tv3-grid">
-          <label>Ngày phỏng vấn<input type="date" value={form.date} onChange={updateForm('date')} /></label>
-          <label>Bắt đầu<input type="time" value={form.startTime} onChange={updateForm('startTime')} /></label>
-          <label>Kết thúc<input type="time" value={form.endTime} onChange={updateForm('endTime')} /></label>
-          <label>Phút mỗi buổi<select value={form.slotDuration} onChange={updateForm('slotDuration')}><option value="15">15</option><option value="20">20</option><option value="30">30</option></select></label>
+          <label htmlFor="schedule-date">Ngày phỏng vấn</label>
+          <input id="schedule-date" type="date" value={form.date} onChange={updateForm('date')} />
+          <label htmlFor="schedule-start">Bắt đầu</label>
+          <input id="schedule-start" type="time" value={form.startTime} onChange={updateForm('startTime')} />
+          <label htmlFor="schedule-end">Kết thúc</label>
+          <input id="schedule-end" type="time" value={form.endTime} onChange={updateForm('endTime')} />
+          <label htmlFor="schedule-duration">Phút mỗi buổi</label>
+          <select id="schedule-duration" value={form.slotDuration} onChange={updateForm('slotDuration')}>
+            <option value="15">15</option>
+            <option value="20">20</option>
+            <option value="30">30</option>
+          </select>
         </div><p className="muted">Tạo lại lịch sẽ thay các xếp lịch nháp hiện có.</p>
         <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => act(() => generateSchedule(campaignId, { ...form, slotDuration: Number(form.slotDuration) }), 'Đã tạo lịch nháp.')}>Tạo lịch nháp</button>
       </section>}
@@ -79,6 +87,6 @@ function ScheduleEntry({ entry, schedule, rooms, busy, act }) {
     {entry.conflictReason && <p className="alert alert-error">{entry.conflictReason} ({entry.conflictWith.join(', ')})</p>}
     {entry.reason && <p className="muted">{entry.reason}</p>}
     {canEdit && <div className="tv3-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setOpen(!open)}>{open ? 'Đóng' : 'Chỉnh lịch'}</button>{entry.status === 'CONFLICT' && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act(() => resolveEntry(campaignId, entry.id), 'Đã thử giải quyết xung đột.')}>Tự tìm giờ khác</button>}</div>}
-    {open && canEdit && <div className="tv3-grid tv3-edit"><label>Giờ bắt đầu<input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label><label>ID interviewer<input value={interviewerId} onChange={(e) => setInterviewerId(e.target.value)} placeholder="u-int-tech" /></label><label>Phòng<select value={roomId} onChange={(e) => setRoomId(e.target.value)}><option value="">Chọn phòng</option>{rooms.map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}</select></label><button type="button" className="btn btn-primary" disabled={busy || !start || !interviewerId || !roomId} onClick={() => act(() => entry.status === 'UNASSIGNED' ? assignEntry(campaignId, { applicationId: entry.applicationId, ...body }) : editEntry(campaignId, entry.id, body), 'Đã cập nhật lịch.')}>Lưu buổi phỏng vấn</button></div>}
+    {open && canEdit && <div className="tv3-grid tv3-edit"><label htmlFor={`entry-${entry.id}-start`}>Giờ bắt đầu</label><input id={`entry-${entry.id}-start`} type="time" value={start} onChange={(e) => setStart(e.target.value)} /><label htmlFor={`entry-${entry.id}-interviewer`}>ID interviewer</label><input id={`entry-${entry.id}-interviewer`} value={interviewerId} onChange={(e) => setInterviewerId(e.target.value)} placeholder="u-int-tech" /><label htmlFor={`entry-${entry.id}-room`}>Phòng</label><select id={`entry-${entry.id}-room`} value={roomId} onChange={(e) => setRoomId(e.target.value)}><option value="">Chọn phòng</option>{rooms.map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}</select><button type="button" className="btn btn-primary" disabled={busy || !start || !interviewerId || !roomId} onClick={() => act(() => entry.status === 'UNASSIGNED' ? assignEntry(campaignId, { applicationId: entry.applicationId, ...body }) : editEntry(campaignId, entry.id, body), 'Đã cập nhật lịch.')}>Lưu buổi phỏng vấn</button></div>}
   </article>;
 }

@@ -2,29 +2,39 @@
 
 ## Team Information
 - **Course:** CSC13008 — Web Application Development (24KTPM1)
-- **Milestone:** PA#2 — Responsive Prototype (ClubFlow)
+- **Milestone:** PA#3 — Front end in React (ClubFlow)
 - **Team Members:**
   - Lai Phạm Như Phúc — `24127106`
   - Nguyễn Thục Nghi — `24127207`
   - Trần Văn Nam — `24127459`
-- **Self-Assessed Total Score:** **92 / 100**
+- **Self-Assessed Total Score:** **83 / 100**
 
 ---
 
-## Rubric Criteria Breakdown
-
-| # | Criterion | Max Points | Claimed Points | Evidence (Files, Screenshots, Validator Results, Commits) |
-| :-: | :--- | :-: | :-: | :--- |
-| 1 | **Three linked screens that trace back to the ClubFlow brief** | 20 | **20** | - **Files:** `index.html` (Create Recruitment Campaign), `review.html` (Application Review), `interview.html` (Interview Scheduling), documented in `PROTOTYPE.md` (Sections 3–5).<br>- **Main-flow links:** Relative `<a href>` links in `<nav>` and `.flow-nav`, plus `<form action="review.html" method="get">` on `index.html`.<br>- **Fix these list resolved:** Unified timeline (`15/10/2026–30/10/2026` -> interview `05/11/2026`), proper `Duyệt hồ sơ ứng tuyển` title on `review.html`, fully expanded review drawers (`open` attribute on all `#a01`–`#a08` details), exact Screen 3 count match (`2 Proposed + 2 Conflict + 1 Unassigned = 5 Shortlisted`), genuine overlap on `A01` & `A02` at `09:00–09:20`, disjoint applicant/interviewer names, no "Verified" text, and no template footer. |
-| 2 | **Responsive at 360, 768 and 1280 px** | 25 | **24** | - **Screenshots:** 9 full-page screenshots with JS off in `screenshots/` (`index-360.png`, `index-768.png`, `index-1280.png`, `review-360.png`, `review-768.png`, `review-1280.png`, `interview-360.png`, `interview-768.png`, `interview-1280.png`).<br>- **Zero horizontal scroll:** Verified via DevTools inspection across 360, 768, and 1280 px (wide tables scroll inside `.table-scroll` wrappers).<br>- **Tap targets & long items:** All standalone buttons/links have `min-height: 44px` in `styles.css`; long Vietnamese strings (`Phát triển website quản lý hoạt động và hệ thống thông tin câu lạc bộ`, `Nguyễn Hoàng Phương Thảo Như Quỳnh`) wrap cleanly.<br>- **Adaptive layout:** 1 column at `360px`, 2–4 columns at `768px`, and 3-column position cards / 2-column review workspace at `1280px`. |
-| 3 | **Semantic, valid HTML** | 20 | **20** | - **W3C Nu Html Checker:** 0 errors on all three pages (`checks/validator-index.png`, `checks/validator-review.png`, `checks/validator-interview.png`).<br>- **Semantics:** Every page has `<header>`, `<nav>`, `<main id="main">`, and `<footer>`, exactly one `<h1>`, sequential `<h2>`/`<h3>` headings, `<fieldset>`/`<legend>` for position groups, and explicit visible `<label for="...">` elements on all 25+ form inputs/selects/textareas. |
-| 4 | **Design you can check** | 10 | **9** | - **Spacing scale:** Defined in `styles.css` (`:root` variables `--space-1: 4px` to `--space-10: 40px`) and used consistently across all rules.<br>- **Typography & Contrast:** Base font size `16px` (`html { font-size: 16px }`), body ink `#1e293b` on `#f6f8fc`/`#ffffff` (>12:1), primary button `#ffffff` on `#4338ca` (8.6:1), muted text `#475569` (>7:1), disabled buttons `#334155` on `#f1f5f9` (>7.5:1).<br>- **CSS hygiene:** Plain CSS only; `0` occurrences of `!important`. |
-| 5 | **The brief and the rules file** | 10 | **7** | - **Files:** `AGENTS.md` and `brief.md` at the repository root.<br>- **Evidence:** `AGENTS.md` records the static HTML/CSS stack, `--space-*` scale, mobile-first breakpoints (`360px`, `768px`, `1280px`), semantic rules, and the complete "Never list". `brief.md` contains the 3 prompts given to the assistant stating the stack, no new dependencies/JS frameworks, semantic/link rules, and how done is checked (3 widths, W3C checker, and DevTools Accessibility pane). |
-| 6 | **AI-LOG.md** | 10 | **9** | - **File:** `AI-LOG.md` at the repository root.<br>- **Evidence:** 4 task entries (`Entry 1` to `Entry 4`) documenting Tool, Request, Changed, and Rejected. Specifically logs the foundational setup and checks in `Entry 1`, desktop multi-column adaptations in `Entry 2`, expanding all `<details>` drawers by default when JS is off in `Entry 3`, and documenting the implementation of the genuine `Conflict` overlap and action column on Screen 3 in `Entry 4`. |
-| 7 | **Commit history** | 5 | **3** | - **Evidence:** `.git/` folder included in the zip archive. Commit history starts with the rules file (`AGENTS.md`), followed by separate commits for `index.html`, `review.html`, `interview.html`, and final documentation/validation evidence, authored under each team member's name and student id. |
-| **Total** | | **100** | **92** | |
+| # | Criterion | Max Points | Claimed Points | Status | Evidence (Files, Routes, Contract Examples, Commits) |
+| :-: | :--- | :-: | :-: | :--- | :--- |
+| 1 | **The whole main flow** | 25 | **21** | VERIFIED VIA API + CODE | All C1–C11 screens exist in `client/src/pages/` and are wired to the contract: `PublicCampaignsPage` (C1), `SignInPage`/`SessionPages` (C2), `ExecCampaignPage` (C3, incl. new **Close Campaign** action), `ExecInterviewSetupPage` (C4), `ApplicationSubmissionPage` (C5), `MyApplicationsPage` (C6), `ExecApplicationsPage` (C7), `ExecutiveSchedulePage` (C8–C9), `InterviewerInterviewsPage` (C10), `ExecutiveResultsPage` (C11). Full chain **C8→C9→C10→C11→Applicant** verified end-to-end against the mock via the documented endpoints (reject A06/A08 → assign A05 → Close 200 CLOSED → Confirm 200 CONFIRMED → interviewer completes + submits assessment → Executive records + publishes → applicant sees PASS + `RESULT_PUBLISHED`). A01/A02 stay independent (`ExecApplicationsPage.jsx:143` updates only `row.id === updated.id`). `contract-check.mjs` 66/66 on a fresh mock; `npm run build` passes. NOT VERIFIED: click-through browser walk of C1–C9 at 360/768/1280px. |
+| 2 | **Routing, sign-in and shared state** | 10 | **8** | CODE-VERIFIED | `BrowserRouter` in `client/src/App.jsx`; `AuthContext` (`useAuth`) + `ProtectedRoute` guard role routes; token sent as `Authorization: Bearer` via `apiRequest`; role-based nav in `AppLayout`; `*` → not-found (`SessionPages`). Direct-open/reload and sign-out redirect verified by code inspection, not a browser run. |
+| 3 | **Data from the API: loading, errors, empty lists** | 10 | **8** | VERIFIED VIA API + CODE | `LoadingState`/`ErrorState`(Retry)/`EmptyState` used in every data page (ExecApplications 6, ExecCampaign 5, ExecInterviewSetup 5, Results 4, Schedule 4, Interviewer 4). `MOCK_MODE=slow` (~2.1s delay), `error` (500 + Retry path), `empty` (all counts 0) verified against the mock. Search is debounced 300ms + `AbortController` (`ExecApplicationsPage.jsx:47,107`). |
+| 4 | **Forms** | 10 | **8** | CODE-VERIFIED | Visible `<label htmlFor>` on inputs; client validation in `client/src/apply/validation.js`; submit disabled while in flight; `400 VALIDATION_ERROR` `error.details` mapped to fields; values preserved on error. Full browser form walk not performed. |
+| 5 | **The contract and the mock** | 15 | **14** | TESTED | `docs/api/` authoritative (README + per-resource files, fields/limits/errors/examples). Mock uses only Node built-ins with four modes. `contract-check.mjs` **66/66, 0 FAIL, 48/48 endpoints** on a fresh mock (re-run this session). |
+| 6 | **Responsive, semantic, valid** | 5 | **4** | CODE-VERIFIED | Landmarks `<header>/<nav>/<main>/<footer>` in `AppLayout`; one `<h1>` rendered per screen (multiple branches are mutually exclusive); `.table-scroll` wrapper on the wide table; 0 `!important`; 13× `min-height:44px`; clean footer (no template text); no "verified" text. NOT VERIFIED: W3C Nu checker on rendered DOM; measured widths at 360/768/1280. |
+| 7 | **The brief and the rules file** | 10 | **9** | IMPLEMENTED | `brief.md` holds the PA#3 prompts in order, points at `docs/api/`, states constraints (contract-only endpoints, relative `/api`, no `docs/api`/`mock` edits, data states, no new deps) and how done is checked. `AGENTS.md` records the React stack + never list. |
+| 8 | **AI-LOG.md** | 10 | **8** | IMPLEMENTED | `AI-LOG.md` keeps PA#2 entries and adds `## PA#3` entries with Tool/Request/Changed/Rejected, including what the assistant got wrong and what was rejected. |
+| 9 | **Commit history** | 5 | **3** | PARTIAL | `.git/` present with PA#2 history; PA#3 changes (mock seed, frontend fixes, new Close Campaign action, docs) are **not yet committed**. |
+| **Total** | | **100** | **83** | | |
 
 ---
 
 ## What We Did Not Manage
-- Because we chose static HTML and plain CSS (with JavaScript disabled for grading), interactive filtering on `review.html`, dynamic modal previews on `index.html`, and interactive conflict resolution modal forms on `interview.html` are represented as static states and disabled prototype buttons (`disabled` with descriptive `title` tooltips) to be wired up with React state in PA#3.
+
+- Browser click-through of the full C1–C11 flow at 360/768/1280px (opened directly and after reload). The C8→C9→C10→C11 chain and all C1–C7 endpoints were verified against the mock via the documented HTTP endpoints, and the build + contract-check pass, but not via on-screen clicks.
+- W3C Nu Html Checker on the rendered DOM of each main screen.
+- Measured horizontal-scroll/tap-target checks at the three widths in a real browser.
+- Committing the PA#3 changes (mock seed fix, frontend compliance fixes, new Close Campaign action, documentation) — the working tree has uncommitted modifications.
+
+## Honest Limitations
+
+- The claimed 83/100 is evidence-based: build passes, `contract-check.mjs` 66/66, the full C8→C9→C10→C11 chain verified via API, and code inspection confirms states/labels/semantics/responsive CSS. Points are withheld where only a browser run (criteria 1–4, 6) or committed history (criterion 9) can earn full marks.
+- Strongest: criterion 5 (contract and mock) — 66/66 examples answered as written.
+- Weakest: criteria 6 (W3C/widths unverified) and 9 (PA#3 changes uncommitted).

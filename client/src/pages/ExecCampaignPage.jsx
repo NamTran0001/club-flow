@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.jsx';
+import { AppLayout } from '../components/AppLayout.jsx';
 import './exec.css';
 
 function emptyPosition() {
@@ -306,6 +307,27 @@ export function ExecCampaignPage() {
     }
   }
 
+  async function handleClose() {
+    if (!isEdit || status !== 'OPEN') return;
+    const confirmed = window.confirm(
+      'Đóng chiến dịch này? Ứng viên sẽ không thể nộp hồ sơ nữa và bạn có thể tiến hành xác nhận lịch phỏng vấn.'
+    );
+    if (!confirmed) return;
+    setBanner(null);
+    setSubmitting(true);
+    try {
+      await apiRequest(`/campaigns/${campaignId}/close`, { method: 'POST' });
+      setStatus('CLOSED');
+      setFieldErrors({});
+      setBanner({ type: 'success', text: 'Đã đóng chiến dịch (CLOSED).' });
+      await loadCampaign();
+    } catch (err) {
+      setBanner({ type: 'error', text: err.message || 'Không thể đóng chiến dịch.' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleAddSlot() {
     if (!isEdit || !form.interviewDate) return;
     setBanner(null);
@@ -346,11 +368,11 @@ export function ExecCampaignPage() {
     }
   }
 
-  if (loading) return <LoadingState message="Đang tải cấu hình chiến dịch..." />;
-  if (loadError) return <ErrorState message={loadError} onRetry={loadCampaign} />;
+  if (loading) return <AppLayout><LoadingState message="Đang tải cấu hình chiến dịch..." /></AppLayout>;
+  if (loadError) return <AppLayout><ErrorState message={loadError} onRetry={loadCampaign} /></AppLayout>;
 
   return (
-    <div>
+    <AppLayout>
       <div className="page-header">
         <div>
           <h1>{isEdit ? 'Cấu hình chiến dịch tuyển thành viên' : 'Tạo chiến dịch tuyển thành viên'}</h1>
@@ -361,6 +383,16 @@ export function ExecCampaignPage() {
         <div className="page-actions">
           {isEdit && (
             <>
+              {status === 'OPEN' && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={submitting}
+                  onClick={handleClose}
+                >
+                  Đóng chiến dịch
+                </button>
+              )}
               <Link to={`/exec/campaigns/${campaignId}/interviewers`} className="btn btn-outline">
                 Thiết lập phỏng vấn
               </Link>
@@ -753,6 +785,6 @@ export function ExecCampaignPage() {
           </ul>
         </section>
       )}
-    </div>
+    </AppLayout>
   );
 }
