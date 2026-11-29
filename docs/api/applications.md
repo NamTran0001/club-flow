@@ -597,7 +597,7 @@ Content-Type: application/json
   "pagination": {
     "page": 1,
     "limit": 10,
-    "totalItems": 6,
+    "totalItems": 5,
     "totalPages": 1
   }
 }
@@ -686,15 +686,15 @@ Content-Type: application/json
   "success": true,
   "data": {
     "campaignId": "campaign_001",
-    "totalApplications": 9,
+    "totalApplications": 8,
     "pending": 2,
-    "shortlisted": 6,
+    "shortlisted": 5,
     "rejected": 1
   }
 }
 ```
 
-The statistics count all applications matching the campaign, regardless of pagination. For the shared `campaign_001` example data, the expected totals are 9 applications: 2 `PENDING`, 6 `SHORTLISTED` and 1 `REJECTED`.
+The statistics count all applications matching the campaign, regardless of pagination. For the shared `campaign_001` example data, the expected totals are 8 applications: 2 `PENDING`, 5 `SHORTLISTED` and 1 `REJECTED`.
 
 ### Errors
 

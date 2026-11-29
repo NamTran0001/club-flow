@@ -16,12 +16,12 @@
         "positionName": "Content Creator",
         "interviewer": { "id": "u-int-content", "fullName": "Phan Minh Đức" },
         "room": { "id": "room_a", "name": "Phòng A" },
-        "startTime": "2026-11-05T09:00:00+07:00",
-        "endTime": "2026-11-05T09:20:00+07:00",
-        "status": "CONFLICT",
+        "startTime": "2026-11-05T09:40:00+07:00",
+        "endTime": "2026-11-05T10:00:00+07:00",
+        "status": "PROPOSED",
         "reason": null,
-        "conflictWith": ["interview_002"],
-        "conflictReason": "Applicant Nguyễn Minh Anh also has interview_002 at the same time."
+        "conflictWith": [],
+        "conflictReason": null
       },
       {
         "id": "interview_002",
@@ -34,10 +34,10 @@
         "room": { "id": "room_c", "name": "Phòng C" },
         "startTime": "2026-11-05T09:00:00+07:00",
         "endTime": "2026-11-05T09:20:00+07:00",
-        "status": "CONFLICT",
+        "status": "PROPOSED",
         "reason": null,
-        "conflictWith": ["interview_001"],
-        "conflictReason": "Applicant Nguyễn Minh Anh also has interview_001 at the same time."
+        "conflictWith": [],
+        "conflictReason": null
       },
       {
         "id": "interview_003",
@@ -88,7 +88,7 @@
         "conflictReason": null
       }
     ],
-    "summary": { "total": 5, "proposed": 2, "conflict": 2, "unassigned": 1 }
+    "summary": { "total": 5, "proposed": 4, "conflict": 0, "unassigned": 1 }
   },
   "campaign_002": {
     "campaignId": "campaign_002",
