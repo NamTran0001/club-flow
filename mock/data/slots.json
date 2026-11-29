@@ -40,5 +40,11 @@
     "campaignId": "campaign_002",
     "startTime": "2025-11-05T09:00:00+07:00",
     "endTime": "2025-11-05T09:20:00+07:00"
+  },
+  {
+    "id": "slot_900",
+    "campaignId": "campaign_slots",
+    "startTime": "2026-12-20T09:00:00+07:00",
+    "endTime": "2026-12-20T09:20:00+07:00"
   }
 ]
