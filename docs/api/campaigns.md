@@ -28,6 +28,14 @@ Base path: `/api`.
 | `page` | integer | No | 1 or more; default 1. |
 | `limit` | integer | No | 1–100; default 10. |
 
+Visitors only receive campaigns whose status is `OPEN` or `CONFIRMED`.
+The `status` query parameter is applied within this public visibility rule.
+For example, a visitor requesting `status=DRAFT` receives an empty result,
+not draft campaign data.
+
+Authenticated Executives may use this endpoint to browse all campaigns,
+including drafts. The same pagination and filtering rules apply.
+
 ### Example
 
 ```http
@@ -555,7 +563,8 @@ Content-Type: application/json
 
 ---
 
-## 12. List the club's interview slots
+The `CONFIRMATION_NOT_ALLOWED` response must include `details` describing
+the blockers when the campaign is not ready.
 
 **Endpoint:** `GET /api/campaigns/{campaignId}/slots`
 
@@ -563,14 +572,49 @@ Content-Type: application/json
 
 Returns the available interview time slots configured for the campaign so Applicants can select their availability in Step C5.
 
-### Example
+Marks a confirmed campaign as `COMPLETED`. The operation has no request body;
+any body sent is ignored.
+
+`COMPLETED` is a valid campaign status, but it is never set automatically just
+because the schedule was confirmed or the interview date has passed. Only this
+operation performs the transition.
+
+### Rules checked before completion
+
+1. The campaign is `CONFIRMED`.
+2. Every schedule entry has status `COMPLETED`; no entry remains `PROPOSED`,
+   `UNASSIGNED`, `CONFLICT` or `CONFIRMED`.
+3. Every completed interview has a submitted assessment.
+4. Every `SHORTLISTED` application has a recorded final result.
+5. Every recorded final result has been published.
+
+If a rule fails, the campaign stays `CONFIRMED` and the error describes the
+remaining work. The campaign does not change when the request is refused.
+
+### Success response
+
+Once every blocker is cleared, the same request answers `200 OK` with:
+
+```json
+{
+  "success": true,
+  "message": "Campaign marked as completed",
+  "data": {
+    "id": "campaign_002",
+    "status": "COMPLETED"
+  }
+}
+```
+
+### Example — refused because the campaign is not confirmed
 
 ```http
-GET /api/campaigns/campaign_001/slots
+POST /api/campaigns/campaign_001/complete
+Authorization: Bearer {{token:exec}}
 ```
 
 ```http
-HTTP/1.1 200 OK
+HTTP/1.1 409 Conflict
 Content-Type: application/json
 
 {

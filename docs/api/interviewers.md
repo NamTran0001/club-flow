@@ -22,6 +22,10 @@ Base path: `/api`.
 |---|---|---:|---|
 | `campaignId` | string | No | Filter assignments and availability by campaign. |
 
+When `campaignId` is provided, only assignments belonging to that campaign
+are considered. When both `campaignId` and `positionId` are provided, the
+interviewer must be assigned to that specific position in that campaign.
+
 ### Example
 
 ```http
@@ -148,6 +152,17 @@ Content-Type: application/json
 }
 ```
 
+### Rules
+
+1. The target user must have the `INTERVIEWER` role.
+2. Every supplied position must belong to the specified campaign.
+3. The operation replaces only the assignments for the supplied
+   `campaignId`; assignments in other campaigns are preserved.
+4. Assignments cannot be changed after the campaign schedule has been
+   confirmed.
+5. The operation must not silently remove an interviewer from an already
+   confirmed interview.
+
 ### Errors
 
 | Status | Code | When |
@@ -204,6 +219,11 @@ Content-Type: application/json
 
 **Content-Type:** `application/json`
 
+Replaces all availability intervals for the specified interviewer and
+campaign. Availability in other campaigns remains unchanged.
+
+### Request body
+
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `campaignId` | string | Yes | Must exist and not be `CONFIRMED`. |
@@ -236,6 +256,16 @@ Content-Type: application/json
   }
 }
 ```
+
+### Rules
+
+1. Every interval must have a valid ISO 8601 timestamp with timezone offset.
+2. Every interval must fall on the campaign's `interviewDate`.
+3. `startTime` must be before `endTime`.
+4. Intervals in the same request must not overlap.
+5. The replacement must be validated against confirmed interviews. It must
+   not remove availability required by a confirmed interview.
+6. The operation is allowed only before the campaign schedule is confirmed.
 
 ### Errors
 
@@ -343,7 +373,21 @@ Content-Type: application/json
 
 ---
 
-## 9. Changes
+## 9. Common authorization rules
+
+1. Only Executives can list all interviewers or change interviewer
+   assignments and availability.
+2. An Interviewer can read only their own profile, assignments, availability
+   and assigned interviews.
+3. An Interviewer can access an application only when it is attached to an
+   interview assigned to them, subject to the Applications API authorization
+   rules.
+4. An Interviewer can submit or replace an assessment only for an interview
+   assigned to them and only after that interview is marked `COMPLETED`.
+5. The backend must enforce these restrictions. Hiding front-end controls
+   does not replace authorization checks.
+
+## 10. Changes
 
 | Date | Change | Why |
 |---|---|---|
