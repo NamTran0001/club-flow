@@ -31,7 +31,7 @@ export function ExecutiveResultsPage() {
   }, [refresh]);
   return <AppLayout><section className="page-heading"><p className="eyebrow">Ban tổ chức</p><h1>Kết quả tuyển thành viên</h1><p>Mỗi hồ sơ có quyết định riêng. Chỉ công bố sau khi buổi phỏng vấn hoàn thành và có đánh giá.</p></section>
     {state === 'loading' && <TaskState title="Đang tải kết quả" message="Đang lấy hồ sơ và quyết định…" />}
-    {state === 'error' && <TaskState title="Không thể tải kết quả" message={error} retry={() => setRefresh((x) => x + 1)} />}
+    {state === 'error' && <TaskState title="Không thể tải kết quả" message={error} retry={() => setRefresh((x) => x + 1)} role="alert" />}
     {state === 'ready' && <><button className="btn btn-secondary tv3-section" type="button" onClick={() => setRefresh((x) => x + 1)}>Làm mới</button>{items.length ? <div className="tv3-list">{items.map((row) => <ResultCard key={row.application.id} row={row} />)}</div> : <TaskState title="Chưa có hồ sơ shortlist" message="Hồ sơ đạt vòng CV sẽ xuất hiện ở đây." />}</>}
   </AppLayout>;
 }

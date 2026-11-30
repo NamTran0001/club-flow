@@ -31,7 +31,7 @@ export function InterviewerInterviewsPage() {
   }, [retry]);
   return <AppLayout><section className="page-heading"><p className="eyebrow">Người phỏng vấn</p><h1>Buổi phỏng vấn của tôi</h1><p>Chỉ các buổi được phân công và đã xác nhận hoặc hoàn thành.</p></section>
     {state === 'loading' && <TaskState title="Đang tải" message="Đang lấy danh sách phỏng vấn…" />}
-    {state === 'error' && <TaskState title="Không thể tải" message={error} retry={() => setRetry((x) => x + 1)} />}
+    {state === 'error' && <TaskState title="Không thể tải" message={error} retry={() => setRetry((x) => x + 1)} role="alert" />}
     {state === 'ready' && (items.length ? <div className="tv3-list">{items.map((item) => <InterviewCard key={item.id} item={item} reload={() => setRetry((x) => x + 1)} />)}</div> : <TaskState title="Chưa có buổi phỏng vấn" message="Khi bạn được phân công, các buổi đã xác nhận sẽ xuất hiện ở đây." />)}
   </AppLayout>;
 }

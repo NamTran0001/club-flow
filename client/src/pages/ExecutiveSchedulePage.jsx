@@ -45,7 +45,7 @@ export function ExecutiveSchedulePage() {
     {error && state !== 'error' && <p className="alert alert-error" role="alert">{error}</p>}
     {notice && <p className="alert" role="status">{notice}</p>}
     {state === 'loading' && <TaskState title="Đang tải lịch" message="Đang lấy dữ liệu phỏng vấn…" />}
-    {state === 'error' && <TaskState title="Không thể tải lịch" message={error} retry={reload} />}
+    {state === 'error' && <TaskState title="Không thể tải lịch" message={error} retry={reload} role="alert" />}
     {state === 'empty' && <TaskState title="Chưa có lịch" message="Chọn thông số rồi tạo lịch nháp cho chiến dịch này." />}
     {(state === 'ready' || state === 'empty') && <>
       {schedule?.status !== 'CONFIRMED' && <section className="panel tv3-section" aria-labelledby="generate-title"><h2 id="generate-title">Tạo lịch nháp</h2>
@@ -67,7 +67,7 @@ export function ExecutiveSchedulePage() {
       </section>}
       {schedule && <><section className="panel tv3-section"><h2>Tổng quan</h2><p>Trạng thái: {schedule.status} · Tổng {schedule.summary.total} · Đề xuất {schedule.summary.proposed} · Xung đột {schedule.summary.conflict} · Chưa xếp {schedule.summary.unassigned}</p>
         <div className="tv3-actions"><button type="button" className="btn btn-secondary" onClick={reload} disabled={busy}>Làm mới</button>{schedule.status !== 'CONFIRMED' && <><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act(() => saveSchedule(campaignId), 'Đã lưu lịch nháp.')}>Lưu nháp</button><button type="button" className="btn btn-primary" disabled={busy || schedule.summary.conflict > 0 || schedule.summary.unassigned > 0} onClick={() => act(() => confirmCampaign(campaignId), 'Đã xác nhận lịch.')}>Xác nhận lịch</button></>}</div>
-      </section><section aria-labelledby="entries-title" className="tv3-section"><h2 id="entries-title">Các buổi phỏng vấn</h2><div className="tv3-list">{schedule.entries.map((entry) => <ScheduleEntry key={entry.id} entry={entry} schedule={schedule} rooms={rooms} busy={busy} act={act} />)}</div></section></>}
+      </section><section aria-labelledby="entries-title" className="tv3-section"><h2 id="entries-title">Các buổi phỏng vấn</h2><div className="table-scroll" tabIndex={0} role="region" aria-label="Bảng các buổi phỏng vấn"><div className="tv3-list">{schedule.entries.map((entry) => <ScheduleEntry key={entry.id} entry={entry} schedule={schedule} rooms={rooms} busy={busy} act={act} />)}</div></div></section></>}
     </>}
   </AppLayout>;
 }

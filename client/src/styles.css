@@ -325,7 +325,8 @@ code {
   font-weight: 700;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
