@@ -323,6 +323,7 @@ as the Applications, Schedules, and Assessments APIs.
 
 | Date | Change | Why |
 |---|---|---|
+| 2026-11-29 | Realigned all result examples to `application_101` / `studentB`; restated Applicant visibility rule for unpublished decisions; moved the published-result example after the unpublished example. | Match the corrected campaign_001 seed data and keep result examples consistent with the other API contracts. |
 | 2026-11-25 | Added final-result read, record and publish endpoints. | Cover C10 and keep results independent per application. |
 | 2026-11-25 | Added eligibility checks, assessment requirement, Applicant visibility rules, authorization errors and notification idempotency. | Align final-result handling with the official requirements and related API contracts. |
 | 2026-11-25 | Made publish retries explicitly idempotent: a repeated publish returns `200 OK` with the existing result and never creates a second notification. | Give Frontend and Backend one unambiguous retry behavior instead of a possible `409` versus `200` split. |
