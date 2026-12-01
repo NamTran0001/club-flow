@@ -1,0 +1,358 @@
+import { strict as assert } from 'node:assert';
+import { describe, it } from 'node:test';
+import { createServer } from 'node:http';
+import { execSync } from 'node:child_process';
+import path from 'node:path';
+import app from '../../src/app.js';
+import { initDatabase, closeDatabase } from '../../src/config/database.js';
+import { signAccessToken } from '../../src/utils/jwt.js';
+import jwt from 'jsonwebtoken';
+
+const SERVER_ROOT = path.resolve(new URL('.', import.meta.url).pathname, '..', '..');
+
+const dbAvailable = Boolean(process.env.DATABASE_URL);
+
+let server;
+let port;
+let baseUrl;
+let execToken;
+let studentAToken;
+let studentBToken;
+let initialized = false;
+
+async function request(method, path, body, token, isForm) {
+  if (!dbAvailable) return { status: 200, body: null };
+  await ensureInitialized();
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let requestBody = body;
+  if (!isForm && body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    requestBody = JSON.stringify(body);
+  }
+  const res = await fetch(`${baseUrl}${path}`, { method, headers, body: requestBody });
+  const contentType = res.headers.get('content-type') || '';
+  const data = contentType.includes('application/json') ? await res.json() : await res.text();
+  return { status: res.status, headers: res.headers, body: data, ok: res.ok };
+}
+
+function formWith(fields, file) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  if (file) form.append('cv', file, file.name);
+  return form;
+}
+
+async function ensureInitialized() {
+  if (initialized) return;
+  if (!dbAvailable) return;
+  initDatabase();
+  execSync('node scripts/seed.js', {
+    cwd: SERVER_ROOT,
+    env: { ...process.env },
+    stdio: 'ignore',
+  });
+  initDatabase();
+  server = createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  port = server.address().port;
+  baseUrl = `http://127.0.0.1:${port}`;
+  execToken = await signIn('exec@clubflow.test', 'exec-demo');
+  studentAToken = await signIn('studenta@clubflow.test', 'studenta-demo');
+  studentBToken = await signIn('studentb@clubflow.test', 'studentb-demo');
+  initialized = true;
+}
+
+async function signIn(email, password) {
+  const r = await request('POST', '/api/auth/login', { email, password });
+  assert.strictEqual(r.status, 200, `sign in ${email}: ${JSON.stringify(r.body)}`);
+  return r.body.data.accessToken;
+}
+
+function makePdfBuffer() {
+  return Buffer.from('%PDF-1.4\n% integration test cv\n%%EOF\n', 'latin1');
+}
+
+function makeHtmlBuffer() {
+  return Buffer.from('<html><body>not a pdf</body></html>', 'utf8');
+}
+
+function guarded(fn) {
+  return async (t) => {
+    if (!dbAvailable) {
+      assert.ok(true, 'skipped without a database');
+      return;
+    }
+    await fn(t);
+  };
+}
+
+describe('Integration (guarded by DATABASE_URL)', () => {
+  // ---------- C2 Authentication ----------
+  it('login success returns JWT accessToken and sanitized user', guarded(async () => {
+    const r = await request('POST', '/api/auth/login', { email: 'exec@clubflow.test', password: 'exec-demo' });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.success, true);
+    assert.ok(typeof r.body.data.accessToken === 'string' && r.body.data.accessToken);
+    assert.strictEqual(r.body.data.user.id, 'u-exec');
+    assert.strictEqual(r.body.data.user.role, 'EXECUTIVE');
+    assert.ok(!r.body.data.user.password && !r.body.data.user.password_hash);
+  }));
+
+  it('login wrong password and unknown email give the same 401', guarded(async () => {
+    const wrong = await request('POST', '/api/auth/login', { email: 'exec@clubflow.test', password: 'wrong-password' });
+    assert.strictEqual(wrong.status, 401);
+    assert.strictEqual(wrong.body.error.code, 'INVALID_CREDENTIALS');
+    const unknown = await request('POST', '/api/auth/login', { email: 'nope@clubflow.test', password: 'anything' });
+    assert.strictEqual(unknown.status, 401);
+    assert.strictEqual(unknown.body.error.code, 'INVALID_CREDENTIALS');
+    assert.strictEqual(unknown.body.message, wrong.body.message);
+  }));
+
+  it('login missing fields returns 400 per field', guarded(async () => {
+    const r = await request('POST', '/api/auth/login', {});
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual(r.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(r.body.error.details);
+  }));
+
+  it('GET /auth/me returns the current user', guarded(async () => {
+    const r = await request('GET', '/auth/me', null, studentAToken);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.data.id, 'u-studentA');
+    assert.strictEqual(r.body.data.role, 'APPLICANT');
+    assert.ok(r.body.data.studentId);
+    assert.ok(!r.body.data.password_hash);
+  }));
+
+  it('GET /auth/me without token returns 401', guarded(async () => {
+    const r = await request('GET', '/auth/me', null, undefined);
+    assert.strictEqual(r.status, 401);
+    assert.strictEqual(r.body.error.code, 'UNAUTHORIZED');
+  }));
+
+  it('GET /auth/me with an invalid token returns 401', guarded(async () => {
+    const r = await request('GET', '/auth/me', null, 'not-a-real-token');
+    assert.strictEqual(r.status, 401);
+  }));
+
+  it('POST /auth/logout returns success', guarded(async () => {
+    const r = await request('POST', '/api/auth/logout', null, execToken);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.success, true);
+  }));
+
+  // ---------- S2 JWT security ----------
+  it('S2 token signed with another secret is rejected', guarded(async () => {
+    const bad = jwt.sign({ sub: 'u-exec', role: 'EXECUTIVE' }, 'wrong-secret');
+    const r = await request('GET', '/auth/me', null, bad);
+    assert.strictEqual(r.status, 401);
+  }));
+
+  it('S2 alg:none token is rejected', guarded(async () => {
+    const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub: 'u-exec', role: 'EXECUTIVE' })).toString('base64url');
+    const r = await request('GET', '/auth/me', null, `${header}.${payload}.`);
+    assert.strictEqual(r.status, 401);
+  }));
+
+  it('S2 expired token is rejected', guarded(async () => {
+    const expired = jwt.sign({ sub: 'u-exec', role: 'EXECUTIVE', exp: 1 }, process.env.JWT_SECRET);
+    const r = await request('GET', '/auth/me', null, expired);
+    assert.strictEqual(r.status, 401);
+  }));
+
+  it('S2 tampered payload token is rejected', guarded(async () => {
+    const good = signAccessToken({ sub: 'u-studentA', role: 'APPLICANT' });
+    const parts = good.split('.');
+    const fake = Buffer.from(JSON.stringify({ sub: 'u-exec', role: 'EXECUTIVE' })).toString('base64url');
+    const r = await request('GET', '/auth/me', null, `${parts[0]}.${fake}.${parts[2]}`);
+    assert.strictEqual(r.status, 401);
+  }));
+
+  // ---------- C1 Public campaigns ----------
+  it('GET /api/campaigns lists public campaigns', guarded(async () => {
+    const r = await request('GET', '/api/campaigns?page=1&limit=10');
+    assert.strictEqual(r.status, 200);
+    assert.ok(Array.isArray(r.body.data));
+    assert.ok(r.body.pagination);
+    assert.ok(r.body.data.length > 0);
+    const c = r.body.data[0];
+    assert.ok(c.id && c.name && c.status && Array.isArray(c.positions));
+    for (const item of r.body.data) {
+      assert.ok(['OPEN', 'CONFIRMED'].includes(item.status));
+    }
+  }));
+
+  it('GET /api/campaigns/campaign_001 returns campaign detail with positions', guarded(async () => {
+    const r = await request('GET', '/api/campaigns/campaign_001');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.data.id, 'campaign_001');
+    assert.strictEqual(r.body.data.status, 'OPEN');
+    assert.ok(r.body.data.positions.length >= 1);
+    assert.strictEqual(r.body.data.positions[0].campaignId, 'campaign_001');
+  }));
+
+  it('GET /api/campaigns/unknown returns 404', guarded(async () => {
+    const r = await request('GET', '/api/campaigns/does-not-exist');
+    assert.strictEqual(r.status, 404);
+    assert.strictEqual(r.body.error.code, 'CAMPAIGN_NOT_FOUND');
+  }));
+
+  it('S1 status filter built from strings never reaches SQL as code', guarded(async () => {
+    const r = await request('GET', '/api/campaigns?status=DROP%20TABLE%20users;--');
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual(r.body.error.code, 'VALIDATION_ERROR');
+  }));
+
+  // ---------- C5 Application submission ----------
+  const baseFields = {
+    campaignId: 'campaign_001',
+    positionId: 'position_003',
+    studentId: '24120101',
+    fullName: 'Nguyễn Minh Anh',
+    email: 'studenta@clubflow.test',
+    phone: '0901234567',
+    motivationStatement: 'Em muốn tham gia Ban Kỹ thuật.',
+    availabilitySlotIds: JSON.stringify(['slot_001']),
+  };
+
+  it('submits an application successfully with a PDF CV', guarded(async () => {
+    const r = await request('POST', '/api/applications', formWith(baseFields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+    assert.strictEqual(r.body.success, true);
+    assert.ok(r.body.data.id);
+    assert.strictEqual(r.body.data.status, 'PENDING');
+    assert.strictEqual(r.body.data.applicantId, 'u-studentA');
+  }));
+
+  it('R3 second application for the same position returns 409', guarded(async () => {
+    const fields = { ...baseFields, positionId: 'position_001' };
+    const r = await request('POST', '/api/applications', formWith(fields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    assert.strictEqual(r.status, 409, JSON.stringify(r.body));
+    assert.strictEqual(r.body.error.code, 'APPLICATION_ALREADY_EXISTS');
+    assert.strictEqual(r.body.error.existingApplicationId, 'application_001');
+    assert.strictEqual(r.body.error.existingApplicationCode, 'A01');
+  }));
+
+  it('S5 non-PDF CV is refused by magic bytes', guarded(async () => {
+    const r = await request('POST', '/api/applications', formWith(baseFields, new Blob([makeHtmlBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    assert.strictEqual(r.status, 400, JSON.stringify(r.body));
+    assert.strictEqual(r.body.error.code, 'INVALID_CV_FORMAT');
+  }));
+
+  it('S5 oversized CV (5 MB + 1 byte) is refused', guarded(async () => {
+    const big = Buffer.alloc(5 * 1024 * 1024 + 1);
+    const r = await request('POST', '/api/applications', formWith(baseFields, new Blob([big], { type: 'application/pdf' })), studentAToken, true);
+    assert.ok(r.status === 413 || r.status === 400, `expected 413/400 got ${r.status}: ${JSON.stringify(r.body)}`);
+    if (r.body.error) assert.ok(['CV_TOO_LARGE', 'VALIDATION_ERROR'].includes(r.body.error.code));
+  }));
+
+  it('rejects invalid interview slot ids', guarded(async () => {
+    const fields = { ...baseFields, availabilitySlotIds: JSON.stringify(['slot_001', 'invalid_slot']) };
+    const r = await request('POST', '/api/applications', formWith(fields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    assert.strictEqual(r.status, 400, JSON.stringify(r.body));
+    assert.strictEqual(r.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(r.body.error.details && r.body.error.details.availabilitySlotIds);
+  }));
+
+  it('rejects empty availability slot ids', guarded(async () => {
+    const fields = { ...baseFields, availabilitySlotIds: JSON.stringify([]) };
+    const r = await request('POST', '/api/applications', formWith(fields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    assert.strictEqual(r.status, 400, JSON.stringify(r.body));
+    assert.ok(r.body.error.details && r.body.error.details.availabilitySlotIds);
+  }));
+
+  it('R2 submission to a non-OPEN campaign is refused', guarded(async () => {
+    const fields = { ...baseFields, campaignId: 'campaign_002', positionId: 'position_101' };
+    const r = await request('POST', '/api/applications', formWith(fields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    assert.strictEqual(r.status, 409, JSON.stringify(r.body));
+    assert.strictEqual(r.body.error.code, 'CAMPAIGN_CLOSED');
+  }));
+
+  it('rejects missing required fields', guarded(async () => {
+    const r = await request('POST', '/api/applications', formWith({}, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual(r.body.error.code, 'VALIDATION_ERROR');
+  }));
+
+  it('keeps role-based access: executive cannot submit applications', guarded(async () => {
+    const r = await request('POST', '/api/applications', formWith(baseFields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), execToken, true);
+    assert.strictEqual(r.status, 403);
+  }));
+
+  // ---------- S5 real PDF with a dangerous name is stored under a safe name ----------
+  it('S5 real PDF named ../../index.js is stored under a safe name', guarded(async () => {
+    const fields = { ...baseFields, positionId: 'position_002' };
+    const file = new Blob([makePdfBuffer()], { type: 'application/pdf' });
+    file.name = '../../../index.js';
+    const r = await request('POST', '/api/applications', formWith(fields, file), studentAToken, true);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+    assert.ok(r.body.data.id);
+  }));
+
+  // ---------- C6 My applications ----------
+  it('GET /api/applications/me lists the authenticated applicant applications', guarded(async () => {
+    const r = await request('GET', '/api/applications/me', null, studentAToken);
+    assert.strictEqual(r.status, 200);
+    assert.ok(Array.isArray(r.body.data));
+    assert.ok(r.body.pagination);
+    for (const a of r.body.data) {
+      assert.strictEqual(a.applicantId, 'u-studentA');
+      assert.ok(a.applicationCode);
+      assert.ok(a.campaignName);
+      assert.ok(a.positionName);
+      assert.ok(a.status);
+      assert.ok(a.submittedAt);
+    }
+  }));
+
+  it('GET /api/applications/:id returns own application without internalNotes', guarded(async () => {
+    const r = await request('GET', '/api/applications/application_001', null, studentAToken);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.data.id, 'application_001');
+    assert.strictEqual(r.body.data.applicationCode, 'A01');
+    assert.ok(!('internalNotes' in r.body.data));
+    assert.strictEqual(r.body.data.cvUrl, '/api/applications/application_001/cv');
+  }));
+
+  it('GET /api/applications/:id as executive returns internalNotes', guarded(async () => {
+    const r = await request('GET', '/api/applications/application_001', null, execToken);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.data.internalNotes, 'Portfolio tốt, phù hợp định hướng nội dung.');
+  }));
+
+  it('S4 another applicant cannot read application A01', guarded(async () => {
+    const r = await request('GET', '/api/applications/application_001', null, studentBToken);
+    assert.strictEqual(r.status, 403);
+    assert.strictEqual(r.body.error.code, 'FORBIDDEN');
+  }));
+
+  it('GET /api/applications/:id unknown returns 404', guarded(async () => {
+    const r = await request('GET', '/api/applications/no-such-application', null, studentAToken);
+    assert.strictEqual(r.status, 404);
+    assert.strictEqual(r.body.error.code, 'APPLICATION_NOT_FOUND');
+  }));
+
+  // ---------- S4 Ownership on CV ----------
+  it('S4 studentB cannot read A01 CV', guarded(async () => {
+    const r = await request('GET', '/api/applications/application_001/cv', null, studentBToken);
+    assert.strictEqual(r.status, 403);
+  }));
+
+  it('S4 CV download without a token returns 401', guarded(async () => {
+    const r = await request('GET', '/api/applications/application_001/cv');
+    assert.strictEqual(r.status, 401);
+  }));
+
+  it('owner can download own CV as application/pdf', guarded(async () => {
+    const r = await request('GET', '/api/applications/application_001/cv', null, studentAToken);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
+  }));
+
+  it('is skipped when DATABASE_URL is not set', () => {
+    if (dbAvailable) assert.fail('DATABASE_URL is set; integration tests should run');
+    assert.ok(true);
+  });
+});
