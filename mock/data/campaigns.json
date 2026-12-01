@@ -60,5 +60,17 @@
         "requirements": "Viết tốt."
       }
     ]
+  },
+  {
+    "id": "campaign_slots",
+    "name": "Interview slot contract fixture",
+    "clubName": "CLB Công nghệ thông tin",
+    "description": "",
+    "instructions": "",
+    "status": "DRAFT",
+    "applicationStartDate": "2026-12-01T00:00:00+07:00",
+    "applicationEndDate": "2026-12-15T23:59:59+07:00",
+    "interviewDate": "2026-12-20",
+    "positions": []
   }
 ]

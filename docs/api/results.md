@@ -57,37 +57,13 @@ Returns the result associated with the application.
 - **Executive:** Can read the actual recorded decision, even before publication.
   If no decision has been recorded, return `PENDING`.
 
-### Example — published result
-
-```http
-GET /api/applications/application_001/result
-Authorization: Bearer {{token:studentA}}
-```
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-
-{
-  "success": true,
-  "data": {
-    "applicationId": "application_001",
-    "status": "PASS",
-    "published": true,
-    "decidedAt": "2026-11-06T09:00:00+07:00",
-    "publishedAt": "2026-11-06T10:00:00+07:00"
-  }
-}
-```
-
 ### Example — not published yet (Applicant)
 
-The Executive has recorded `PASS`, but has not published it. The Applicant
-must not see the unpublished decision.
+The Applicant must not see an unpublished Executive decision.
 
 ```http
-GET /api/applications/application_001/result
-Authorization: Bearer {{token:studentA}}
+GET /api/applications/application_101/result
+Authorization: Bearer {{token:studentB}}
 ```
 
 ```http
@@ -97,7 +73,7 @@ Content-Type: application/json
 {
   "success": true,
   "data": {
-    "applicationId": "application_001",
+    "applicationId": "application_101",
     "status": "PENDING",
     "published": false,
     "decidedAt": null,
@@ -162,7 +138,7 @@ recorded decision.
 ### Example
 
 ```http
-PUT /api/applications/application_001/result
+PUT /api/applications/application_101/result
 Authorization: Bearer {{token:exec}}
 Content-Type: application/json
 
@@ -179,7 +155,7 @@ Content-Type: application/json
   "success": true,
   "message": "Final result recorded",
   "data": {
-    "applicationId": "application_001",
+    "applicationId": "application_101",
     "status": "PASS",
     "published": false,
     "decidedAt": "2026-11-06T09:00:00+07:00",
@@ -215,7 +191,7 @@ and Applicant.
 ### Example
 
 ```http
-POST /api/applications/application_001/result/publish
+POST /api/applications/application_101/result/publish
 Authorization: Bearer {{token:exec}}
 ```
 
@@ -227,11 +203,34 @@ Content-Type: application/json
   "success": true,
   "message": "Result published",
   "data": {
-    "applicationId": "application_001",
+    "applicationId": "application_101",
     "status": "PASS",
     "published": true,
     "decidedAt": "2026-11-06T09:00:00+07:00",
     "publishedAt": "2026-11-06T10:00:00+07:00"
+  }
+}
+```
+
+### Example — published result
+
+```http
+GET /api/applications/application_101/result
+Authorization: Bearer {{token:studentB}}
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "success": true,
+  "data": {
+    "applicationId": "application_101",
+    "status": "PASS",
+    "published": true,
+    "decidedAt": "…",
+    "publishedAt": "…"
   }
 }
 ```
@@ -267,7 +266,7 @@ result, and the Applicant keeps exactly one `RESULT_PUBLISHED` notification.
   "success": true,
   "message": "Result already published",
   "data": {
-    "applicationId": "application_001",
+     "applicationId": "application_101",
     "status": "PASS",
     "published": true,
     "decidedAt": "2026-11-06T09:00:00+07:00",
@@ -324,6 +323,7 @@ as the Applications, Schedules, and Assessments APIs.
 
 | Date | Change | Why |
 |---|---|---|
+| 2026-11-29 | Realigned all result examples to `application_101` / `studentB`; restated Applicant visibility rule for unpublished decisions; moved the published-result example after the unpublished example. | Match the corrected campaign_001 seed data and keep result examples consistent with the other API contracts. |
 | 2026-11-25 | Added final-result read, record and publish endpoints. | Cover C10 and keep results independent per application. |
 | 2026-11-25 | Added eligibility checks, assessment requirement, Applicant visibility rules, authorization errors and notification idempotency. | Align final-result handling with the official requirements and related API contracts. |
 | 2026-11-25 | Made publish retries explicitly idempotent: a repeated publish returns `200 OK` with the existing result and never creates a second notification. | Give Frontend and Backend one unambiguous retry behavior instead of a possible `409` versus `200` split. |

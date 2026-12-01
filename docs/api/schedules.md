@@ -181,12 +181,12 @@ Content-Type: application/json
           "id": "room_a",
           "name": "Phòng A"
         },
-        "startTime": "2026-11-05T09:00:00+07:00",
-        "endTime": "2026-11-05T09:20:00+07:00",
-        "status": "CONFLICT",
+        "startTime": "2026-11-05T09:40:00+07:00",
+        "endTime": "2026-11-05T10:00:00+07:00",
+        "status": "PROPOSED",
         "reason": null,
-        "conflictWith": ["interview_002"],
-        "conflictReason": "Applicant Nguyễn Minh Anh also has interview_002 at the same time."
+        "conflictWith": [],
+        "conflictReason": null
       },
       {
         "id": "interview_002",
@@ -205,10 +205,10 @@ Content-Type: application/json
         },
         "startTime": "2026-11-05T09:00:00+07:00",
         "endTime": "2026-11-05T09:20:00+07:00",
-        "status": "CONFLICT",
+        "status": "PROPOSED",
         "reason": null,
-        "conflictWith": ["interview_001"],
-        "conflictReason": "Applicant Nguyễn Minh Anh also has interview_001 at the same time."
+        "conflictWith": [],
+        "conflictReason": null
       },
       {
         "id": "interview_003",
@@ -273,8 +273,8 @@ Content-Type: application/json
     ],
     "summary": {
       "total": 5,
-      "proposed": 2,
-      "conflict": 2,
+      "proposed": 4,
+      "conflict": 0,
       "unassigned": 1,
       "confirmed": 0,
       "completed": 0
@@ -283,14 +283,11 @@ Content-Type: application/json
 }
 ```
 
-For this sample, the TV2 mock schedule is fixed at five entries for
-`application_001` through `application_005`. All schedule examples and summary
-counts below use those five entries. In `applications.md`, a separate TV1
-example later changes `application_006` (Võ Mai Linh) to `SHORTLISTED` and
-reports six shortlisted applications. That TV1 example and the five-entry
-TV2 seed are inconsistent: the current mock does not add an interview for
-`application_006` when the draft is regenerated. The five-entry sample here
-does not claim to demonstrate a complete schedule for that later TV1 state.
+For this sample, the mock schedule is fixed at five entries for
+`application_001` through `application_005`, matching the five
+SHORTLISTED applications in `applications.md`. All schedule examples and
+summary counts below use those five entries.
+
 The mock enforces Applicant availability for edits and manual assignment.
 In particular, the seeded `application_005` availability is 09:00–09:20 while
 its qualified interviewer is available only 10:00–10:20; those parties have no
@@ -299,9 +296,9 @@ therefore fails with `NO_AVAILABLE_SLOT`. The team must confirm new common
 availability with the Applicant and interviewer before assigning A05 or
 confirming this schedule.
 
-The two conflict entries overlap because they belong to the same Applicant
-and occupy the same interval. The other entries do not overlap their
-respective applicants, interviewers or rooms.
+The conflict between `interview_001` and `interview_002` has been resolved by
+moving `interview_001` to 09:40–10:00 (within A01's availability slot_003).
+All remaining entries do not overlap their respective applicants, interviewers or rooms.
 
 ### Errors
 
@@ -369,8 +366,8 @@ Content-Type: application/json
     "status": "DRAFT",
     "summary": {
       "total": 5,
-      "proposed": 2,
-      "conflict": 2,
+      "proposed": 4,
+      "conflict": 0,
       "unassigned": 1,
       "confirmed": 0,
       "completed": 0
@@ -819,23 +816,24 @@ assessments or final recruitment decisions.
 ### Shared data consistency
 
 - `interview_001` belongs to `application_001` (`A01`) and is assigned to
-  `u-int-content`.
+  `u-int-content` at 09:40–10:00 in `room_a`.
 - `interview_002` belongs to `application_002` (`A02`) and is assigned to
-  `u-int-comms`.
+  `u-int-comms` at 09:00–09:20 in `room_c`.
 - `interview_003` belongs to `application_003` (`A03`) and is assigned to
-  `u-int-comms`.
+  `u-int-comms` at 09:20–09:40 in `room_b`.
 - `interview_004` belongs to `application_004` (`A04`) and is assigned to
-  `u-int-content`.
-- `interview_005` belongs to `application_005` (`A05`) and is initially
-  unassigned.
-- The five seeded entries correspond to applications `application_001` through
-  `application_005`. After TV1's screening example shortlists `application_006`,
-  the current mock seed still omits its interview entry.
+  `u-int-content` at 09:20–09:40 in `room_a`.
+- `interview_005` belongs to `application_005` (`A05`) and is unassigned
+  (no common availability between the applicant and its qualified interviewer).
+- The five seeded entries correspond to the five SHORTLISTED applications
+  `application_001` through `application_005`. `application_006` (Võ Mai Linh)
+  remains `PENDING` and is not part of the schedule.
 
 ## 13. Changes
 
 | Date | Change | Why |
 |---|---|---|
+| 2026-11-29 | Corrected sample schedule to five shortlisted applications: resolved the A01/A02 conflict by moving interview_001 to 09:40–10:00; updated summary to proposed 4, conflict 0, unassigned 1 (A05 blocked by availability). Removed the TV1 six-shortlisted inconsistency note. | Align schedules.md with the agreed five SHORTLISTED applications and the corrected schedule.json seed. |
 | 2026-11-29 | Set all sample schedule counts to the five-entry TV2 mock seed and identified the separate TV1 six-shortlisted example as inconsistent with that seed. | Keep the TV3 examples grounded in the agreed five interview entries. |
 | 2026-11-25 | Added the schedule resource, rooms, conflict details, manual assignment and export. | Cover C4, C8 and C9 with Proposed/Unassigned/Conflict data. |
 | 2026-11-25 | Added the sixth shortlisted application entry and aligned sample IDs with other API contracts. | Ensure consistent campaign statistics and shared data. |

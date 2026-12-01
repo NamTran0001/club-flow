@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
-import { useAuth } from '../auth/AuthContext.jsx';
+import {
+  getCampaign,
+  getStatistics,
+  exportApplications,
+  getCv,
+} from '../api/applications.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.jsx';
+import { AppLayout } from '../components/AppLayout.jsx';
 import './exec.css';
 
 const CAMPAIGN_ID = 'campaign_001';
 
 export function ExecApplicationsPage() {
-  const { token } = useAuth();
-
   const [campaign, setCampaign] = useState(null);
   const [stats, setStats] = useState({
     totalApplications: 0,
@@ -53,8 +57,8 @@ export function ExecApplicationsPage() {
   const loadMeta = useCallback(async () => {
     try {
       const [campRes, statsRes] = await Promise.all([
-        apiRequest(`/campaigns/${CAMPAIGN_ID}`),
-        apiRequest(`/applications/statistics?campaignId=${CAMPAIGN_ID}`),
+        getCampaign(CAMPAIGN_ID),
+        getStatistics(CAMPAIGN_ID),
       ]);
       setCampaign(campRes.data);
       setStats(
@@ -160,13 +164,8 @@ export function ExecApplicationsPage() {
   async function handleExportCsv() {
     setBanner(null);
     try {
-      const params = new URLSearchParams({ campaignId: CAMPAIGN_ID });
-      if (statusFilter) params.set('status', statusFilter);
-      const res = await fetch(`/api/applications/export?${params.toString()}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error('Xuất CSV thất bại.');
-      const blob = await res.blob();
+      const csvText = await exportApplications(CAMPAIGN_ID, statusFilter || undefined);
+      const blob = new Blob([csvText], { type: 'text/csv; charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -180,11 +179,7 @@ export function ExecApplicationsPage() {
 
   async function handleOpenCv(applicationId, fileName) {
     try {
-      const res = await fetch(`/api/applications/${applicationId}/cv`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error('Không thể tải CV.');
-      const blob = await res.blob();
+      const blob = await getCv(applicationId);
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -194,7 +189,7 @@ export function ExecApplicationsPage() {
   }
 
   return (
-    <div>
+    <AppLayout>
       <div className="page-header">
         <div>
           <h1>Duyệt hồ sơ ứng tuyển</h1>
@@ -499,6 +494,6 @@ export function ExecApplicationsPage() {
           </aside>
         )}
       </div>
-    </div>
+    </AppLayout>
   );
 }

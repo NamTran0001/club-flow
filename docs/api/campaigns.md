@@ -53,10 +53,33 @@ Content-Type: application/json
       "id": "campaign_001",
       "name": "Tuyển thành viên CLB Công nghệ thông tin 2026",
       "clubName": "CLB Công nghệ thông tin",
-      "description": "Tìm kiếm thành viên cho các ban Truyền thông, Sự kiện và Kỹ thuật.",
-      "openingDate": "2026-10-15T00:00:00+07:00",
-      "closingDate": "2026-10-30T23:59:59+07:00",
-      "status": "OPEN"
+      "description": "Tìm kiếm thành viên cho các ban Nội dung, Truyền thông và Kỹ thuật.",
+      "applicationStartDate": "2026-10-15T00:00:00+07:00",
+      "applicationEndDate": "2026-10-30T23:59:59+07:00",
+      "interviewDate": "2026-11-05",
+      "status": "OPEN",
+      "instructions": "Nộp CV PDF tối đa 5 MB, thư động lực tối đa 300 từ và chọn khung giờ phỏng vấn.",
+      "positions": [
+        {
+          "id": "position_001",
+          "campaignId": "campaign_001",
+          "department": "Ban Nội dung",
+          "name": "Content Creator",
+          "quota": 2,
+          "description": "Viết nội dung và kế hoạch truyền thông.",
+          "requirements": "Viết tiếng Việt rõ ràng."
+        },
+        {
+          "id": "position_002",
+          "campaignId": "campaign_001",
+          "department": "Ban Truyền thông",
+          "name": "Communications Officer",
+          "quota": 3,
+          "description": "Điều phối kênh truyền thông của câu lạc bộ.",
+          "requirements": "Có kinh nghiệm quản lý fanpage là lợi thế."
+        },
+        ...
+      ]
     },
     ...
   ],
@@ -83,7 +106,7 @@ Content-Type: application/json
 
 **Access:** Public
 
-Returns full campaign details, instructions, interview settings (`interviewDate`, `slotDurationMinutes`), and its `positions` array.
+Returns full campaign details, instructions, the campaign `interviewDate`, and its `positions` array. The shared slot duration is selected during schedule generation; it is not a campaign field.
 
 ### Example
 
@@ -101,21 +124,30 @@ Content-Type: application/json
     "id": "campaign_001",
     "name": "Tuyển thành viên CLB Công nghệ thông tin 2026",
     "clubName": "CLB Công nghệ thông tin",
-    "description": "Tìm kiếm thành viên cho các ban Truyền thông, Sự kiện và Kỹ thuật.",
-    "openingDate": "2026-10-15T00:00:00+07:00",
-    "closingDate": "2026-10-30T23:59:59+07:00",
-    "instructions": "Nộp CV PDF (tối đa 5 MB), thư động lực (tối đa 300 từ) và chọn khung giờ phỏng vấn.",
+    "description": "Tìm kiếm thành viên cho các ban Nội dung, Truyền thông và Kỹ thuật.",
+    "applicationStartDate": "2026-10-15T00:00:00+07:00",
+    "applicationEndDate": "2026-10-30T23:59:59+07:00",
+    "instructions": "Nộp CV PDF tối đa 5 MB, thư động lực tối đa 300 từ và chọn khung giờ phỏng vấn.",
     "interviewDate": "2026-11-05",
-    "slotDurationMinutes": 20,
     "status": "OPEN",
     "positions": [
       {
         "id": "position_001",
-        "department": "Media & Communications",
+        "campaignId": "campaign_001",
+        "department": "Ban Nội dung",
         "name": "Content Creator",
+        "quota": 2,
+        "description": "Viết nội dung và kế hoạch truyền thông.",
+        "requirements": "Viết tiếng Việt rõ ràng."
+      },
+      {
+        "id": "position_002",
+        "campaignId": "campaign_001",
+        "department": "Ban Truyền thông",
+        "name": "Communications Officer",
         "quota": 3,
-        "description": "Biên tập nội dung và kịch bản truyền thông.",
-        "requirements": "Kỹ năng viết tiếng Việt tốt."
+        "description": "Điều phối kênh truyền thông của câu lạc bộ.",
+        "requirements": "Có kinh nghiệm quản lý fanpage là lợi thế."
       },
       ...
     ]
@@ -143,10 +175,12 @@ Content-Type: application/json
 | --- | --- | --- | --- |
 | `name` | string | Yes | 1–150 characters. |
 | `clubName` | string | Yes | 1–120 characters. |
-| `description` | string | Yes | 1–1000 characters. |
-| `openingDate` | string | Yes | ISO 8601 timestamp. |
-| `closingDate` | string | Yes | Must be strictly after `openingDate`. |
-| `instructions` | string | Yes | 1–1000 characters. |
+| `description` | string | No | Up to 1000 characters; defaults to an empty string. |
+| `applicationStartDate` | string | Yes | ISO 8601 timestamp. |
+| `applicationEndDate` | string | Yes | Must be strictly after `applicationStartDate`. |
+| `interviewDate` | string | Yes | `YYYY-MM-DD`, after the application end date. |
+| `instructions` | string | No | Up to 1000 characters; defaults to an empty string. |
+| `positions` | array | Yes | At least one position; each position requires `name`, `department` and integer `quota` 1–100. `description` and `requirements` default to empty strings. |
 
 ### Example — valid draft creation
 
@@ -159,9 +193,19 @@ Content-Type: application/json
   "name": "Tuyển thành viên đợt 2 năm 2026",
   "clubName": "CLB Công nghệ thông tin",
   "description": "Tuyển bổ sung nhân sự cho học kỳ 2.",
-  "openingDate": "2026-12-01T00:00:00+07:00",
-  "closingDate": "2026-12-15T23:59:59+07:00",
-  "instructions": "Nộp CV PDF tối đa 5 MB và thư động lực tối đa 300 từ."
+  "applicationStartDate": "2026-12-01T00:00:00+07:00",
+  "applicationEndDate": "2026-12-15T23:59:59+07:00",
+  "interviewDate": "2026-12-20",
+  "instructions": "Nộp CV PDF tối đa 5 MB và thư động lực tối đa 300 từ.",
+  "positions": [
+    {
+      "name": "Design & Media",
+      "department": "Media & Communications",
+      "quota": 2,
+      "description": "Thiết kế ấn phẩm truyền thông cho các sự kiện.",
+      "requirements": "Biết sử dụng Figma hoặc Canva."
+    }
+  ]
 }
 ```
 
@@ -177,11 +221,22 @@ Content-Type: application/json
     "name": "Tuyển thành viên đợt 2 năm 2026",
     "clubName": "CLB Công nghệ thông tin",
     "description": "Tuyển bổ sung nhân sự cho học kỳ 2.",
-    "openingDate": "2026-12-01T00:00:00+07:00",
-    "closingDate": "2026-12-15T23:59:59+07:00",
+    "applicationStartDate": "2026-12-01T00:00:00+07:00",
+    "applicationEndDate": "2026-12-15T23:59:59+07:00",
+    "interviewDate": "2026-12-20",
     "instructions": "Nộp CV PDF tối đa 5 MB và thư động lực tối đa 300 từ.",
     "status": "DRAFT",
-    "positions": []
+    "positions": [
+      {
+        "id": "position_301",
+        "campaignId": "campaign_003",
+        "name": "Design & Media",
+        "department": "Media & Communications",
+        "quota": 2,
+        "description": "Thiết kế ấn phẩm truyền thông cho các sự kiện.",
+        "requirements": "Biết sử dụng Figma hoặc Canva."
+      }
+    ]
   }
 }
 ```
@@ -197,9 +252,13 @@ Content-Type: application/json
   "name": "",
   "clubName": "CLB Công nghệ thông tin",
   "description": "Mô tả",
-  "openingDate": "2026-12-15T00:00:00+07:00",
-  "closingDate": "2026-12-01T23:59:59+07:00",
-  "instructions": "Nộp CV"
+  "applicationStartDate": "2026-12-15T00:00:00+07:00",
+  "applicationEndDate": "2026-12-01T23:59:59+07:00",
+  "interviewDate": "2026-12-20",
+  "instructions": "Nộp CV",
+  "positions": [
+    {"name": "Design & Media", "department": "Media & Communications", "quota": 2}
+  ]
 }
 ```
 
@@ -214,7 +273,7 @@ Content-Type: application/json
     "code": "VALIDATION_ERROR",
     "details": {
       "name": "Campaign name is required",
-      "closingDate": "Closing date must be after opening date"
+      "applicationEndDate": "Must be after applicationStartDate"
     }
   }
 }
@@ -224,7 +283,7 @@ Content-Type: application/json
 
 | Status | Code | When |
 | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | Missing required fields or `closingDate <= openingDate`. |
+| `400` | `VALIDATION_ERROR` | Missing required fields, invalid date order, or no valid positions. |
 | `401` | `UNAUTHORIZED` | No valid token. |
 | `403` | `FORBIDDEN` | Caller is not an Executive. |
 
@@ -238,17 +297,16 @@ Content-Type: application/json
 
 **Content-Type:** `application/json`
 
-Updates campaign details or interview setup (`interviewDate`, `slotDurationMinutes`: `15`, `20`, or `30`).
+Updates campaign details. The shared schedule duration is supplied to the schedule API.
 
 | Field | Type | Required | Rules |
 | --- | --- | --- | --- |
 | `name` | string | No | 1–150 characters. |
 | `description` | string | No | 1–1000 characters. |
-| `openingDate` | string | No | ISO 8601 timestamp. |
-| `closingDate` | string | No | Must be after `openingDate`. |
+| `applicationStartDate` | string | No | ISO 8601 timestamp. |
+| `applicationEndDate` | string | No | Must be after `applicationStartDate`. |
 | `instructions` | string | No | 1–1000 characters. |
-| `interviewDate` | string | No | `YYYY-MM-DD`, must be after `closingDate`. |
-| `slotDurationMinutes` | integer | No | Must be `15`, `20`, or `30`. |
+| `interviewDate` | string | No | `YYYY-MM-DD`, must be after `applicationEndDate`. |
 
 ### Example
 
@@ -258,8 +316,7 @@ Authorization: Bearer {{token:exec}}
 Content-Type: application/json
 
 {
-  "interviewDate": "2026-12-20",
-  "slotDurationMinutes": 20
+  "applicationEndDate": "2026-12-15T23:59:59+07:00"
 }
 ```
 
@@ -272,9 +329,9 @@ Content-Type: application/json
   "message": "Campaign updated successfully",
   "data": {
     "id": "campaign_003",
-    "interviewDate": "2026-12-20",
-    "slotDurationMinutes": 20,
-    "status": "DRAFT"
+    "applicationEndDate": "2026-12-15T23:59:59+07:00",
+    "status": "DRAFT",
+    ...
   }
 }
 ```
@@ -283,7 +340,7 @@ Content-Type: application/json
 
 | Status | Code | When |
 | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | Invalid field or `slotDurationMinutes` not in `[15, 20, 30]`. |
+| `400` | `VALIDATION_ERROR` | Invalid field value or date order. |
 | `401` | `UNAUTHORIZED` | No valid token. |
 | `403` | `FORBIDDEN` | Caller is not an Executive. |
 | `404` | `CAMPAIGN_NOT_FOUND` | Campaign does not exist. |
@@ -329,9 +386,9 @@ Content-Type: application/json
 
 {
   "success": true,
-  "message": "Position added successfully",
+    "message": "Position created successfully",
   "data": {
-    "id": "position_201",
+    "id": "position_302",
     "campaignId": "campaign_003",
     "department": "Media & Communications",
     "name": "Design & Media",
@@ -365,7 +422,7 @@ Content-Type: application/json
 ### Example
 
 ```http
-PATCH /api/campaigns/campaign_003/positions/position_201
+PATCH /api/campaigns/campaign_003/positions/position_302
 Authorization: Bearer {{token:exec}}
 Content-Type: application/json
 
@@ -382,8 +439,9 @@ Content-Type: application/json
   "success": true,
   "message": "Position updated successfully",
   "data": {
-    "id": "position_201",
-    "quota": 3
+      "id": "position_302",
+      "quota": 3,
+      ...
   }
 }
 ```
@@ -400,6 +458,90 @@ Content-Type: application/json
 
 ---
 
+## 8. Interview slots
+
+### List slots
+
+**Endpoint:** `GET /api/campaigns/{campaignId}/slots`  
+**Access:** Public for open/confirmed campaigns; Executive for drafts
+
+```http
+GET /api/campaigns/campaign_001/slots
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "success": true,
+  "data": [
+    {"id": "slot_001", "campaignId": "campaign_001", "startTime": "2026-11-05T09:00:00+07:00", "endTime": "2026-11-05T09:20:00+07:00"},
+    ...
+  ]
+}
+```
+
+### Create slots
+
+**Endpoint:** `POST /api/campaigns/{campaignId}/slots`  
+**Access:** Executive only  
+**Content-Type:** `application/json`
+
+The `slots` array must be nonempty. Each item must contain a valid
+`startTime` and `endTime` on the campaign's `interviewDate`; intervals may not
+overlap existing or other submitted slots.
+
+```http
+POST /api/campaigns/campaign_slots/slots
+Authorization: Bearer {{token:exec}}
+Content-Type: application/json
+
+{"slots": [{"startTime": "2026-12-20T09:20:00+07:00", "endTime": "2026-12-20T09:40:00+07:00"}]}
+```
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{
+  "success": true,
+  "message": "Interview slots created successfully",
+  "data": [
+    {"id": "…", "campaignId": "campaign_slots", "startTime": "2026-12-20T09:20:00+07:00", "endTime": "2026-12-20T09:40:00+07:00"}
+  ]
+}
+```
+
+### Delete an unused slot
+
+**Endpoint:** `DELETE /api/campaigns/{campaignId}/slots/{slotId}`  
+**Access:** Executive only
+
+```http
+DELETE /api/campaigns/campaign_slots/slots/slot_900
+Authorization: Bearer {{token:exec}}
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"success": true, "message": "Interview slot deleted successfully"}
+```
+
+### Errors
+
+| Status | Code | When |
+|---:|---|---|
+| `400` | `VALIDATION_ERROR` | Invalid or missing slots. |
+| `401` | `UNAUTHORIZED` | No valid token. |
+| `403` | `FORBIDDEN` | Caller is not an Executive or cannot view a draft. |
+| `404` | `CAMPAIGN_NOT_FOUND` / `SLOT_NOT_FOUND` | Campaign or slot does not exist. |
+| `409` | `SLOT_OVERLAP` / `CAMPAIGN_LOCKED` | Slot overlaps or campaign is not a draft. |
+
+---
+
 ## 8. Delete a position with no applications
 
 **Endpoint:** `DELETE /api/campaigns/{campaignId}/positions/{positionId}`
@@ -409,7 +551,7 @@ Content-Type: application/json
 ### Example
 
 ```http
-DELETE /api/campaigns/campaign_003/positions/position_201
+DELETE /api/campaigns/campaign_003/positions/position_302
 Authorization: Bearer {{token:exec}}
 ```
 
@@ -419,10 +561,7 @@ Content-Type: application/json
 
 {
   "success": true,
-  "message": "Position deleted successfully",
-  "data": {
-    "id": "position_201"
-  }
+  "message": "Position deleted successfully"
 }
 ```
 
@@ -453,17 +592,15 @@ Authorization: Bearer {{token:exec}}
 ```
 
 ```http
-HTTP/1.1 400 Bad Request
+HTTP/1.1 200 OK
 Content-Type: application/json
 
 {
-  "success": false,
-  "message": "Cannot publish campaign without at least one position",
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "details": {
-      "positions": "Add at least one position before publishing"
-    }
+  "success": true,
+  "message": "Campaign opened successfully",
+  "data": {
+    "id": "campaign_003",
+    "status": "OPEN"
   }
 }
 ```
@@ -491,7 +628,7 @@ Closes submissions (`OPEN` -> `CLOSED`) so the Executive can finalize schedule c
 ### Example
 
 ```http
-POST /api/campaigns/campaign_002/close
+POST /api/campaigns/campaign_001/close
 Authorization: Bearer {{token:exec}}
 ```
 
@@ -501,9 +638,9 @@ Content-Type: application/json
 
 {
   "success": true,
-  "message": "Campaign application period closed",
+  "message": "Campaign closed successfully",
   "data": {
-    "id": "campaign_002",
+    "id": "campaign_001",
     "status": "CLOSED"
   }
 }
@@ -533,6 +670,9 @@ Approves and confirms the interview schedule (Step C9). Refused if the campaign 
 ```http
 POST /api/campaigns/campaign_001/confirm
 Authorization: Bearer {{token:exec}}
+Content-Type: application/json
+
+{"confirm": true}
 ```
 
 ```http
@@ -541,12 +681,15 @@ Content-Type: application/json
 
 {
   "success": false,
-  "message": "Cannot confirm schedule while applications remain open, unreviewed, unassigned, or in conflict",
+  "message": "Campaign cannot be confirmed while blockers remain.",
   "error": {
-    "code": "SCHEDULE_NOT_READY",
+    "code": "CONFIRMATION_NOT_ALLOWED",
     "details": {
-      "unassigned": ["application_005"],
-      "conflicts": ["application_001", "application_002"]
+      "campaignId": "campaign_001",
+      "campaignClosed": true,
+      "unreviewedApplications": ["A06", "A08"],
+      "conflicts": [],
+      "unassigned": ["A05"]
     }
   }
 }
@@ -559,18 +702,17 @@ Content-Type: application/json
 | `401` | `UNAUTHORIZED` | No valid token. |
 | `403` | `FORBIDDEN` | Caller is not an Executive. |
 | `404` | `CAMPAIGN_NOT_FOUND` | Campaign does not exist. |
-| `409` | `SCHEDULE_NOT_READY` | Campaign still `OPEN`, unreviewed applications exist, or `UNASSIGNED`/`CONFLICT` entries remain. |
+| `409` | `CONFIRMATION_NOT_ALLOWED` | The campaign is not closed, applications remain unreviewed, or shortlisted interviews remain unassigned or in conflict. |
 
 ---
 
-The `CONFIRMATION_NOT_ALLOWED` response must include `details` describing
-the blockers when the campaign is not ready.
+The `CONFIRMATION_NOT_ALLOWED` response includes `details` describing the
+blockers when the campaign is not ready.
 
-**Endpoint:** `GET /api/campaigns/{campaignId}/slots`
+## 12. Complete a campaign
 
-**Access:** Public
-
-Returns the available interview time slots configured for the campaign so Applicants can select their availability in Step C5.
+**Endpoint:** `POST /api/campaigns/{campaignId}/complete`  
+**Access:** Executive only
 
 Marks a confirmed campaign as `COMPLETED`. The operation has no request body;
 any body sent is ignored.
@@ -600,7 +742,7 @@ Once every blocker is cleared, the same request answers `200 OK` with:
   "success": true,
   "message": "Campaign marked as completed",
   "data": {
-    "id": "campaign_002",
+    "id": "campaign_001",
     "status": "COMPLETED"
   }
 }
@@ -618,24 +760,11 @@ HTTP/1.1 409 Conflict
 Content-Type: application/json
 
 {
-  "success": true,
-  "data": [
-    {
-      "id": "slot_001",
-      "campaignId": "campaign_001",
-      "date": "2026-11-05",
-      "startTime": "09:00",
-      "endTime": "09:20"
-    },
-    {
-      "id": "slot_002",
-      "campaignId": "campaign_001",
-      "date": "2026-11-05",
-      "startTime": "09:20",
-      "endTime": "09:40"
-    },
-    ...
-  ]
+  "success": false,
+  "message": "Only a confirmed campaign can be completed",
+  "error": {
+    "code": "CAMPAIGN_NOT_CONFIRMED"
+  }
 }
 ```
 
@@ -644,6 +773,7 @@ Content-Type: application/json
 | Status | Code | When |
 | --- | --- | --- |
 | `404` | `CAMPAIGN_NOT_FOUND` | Campaign does not exist. |
+| `409` | `CAMPAIGN_NOT_CONFIRMED` | Campaign is not confirmed. |
 
 ---
 
@@ -651,4 +781,5 @@ Content-Type: application/json
 
 | Date | Change | Why |
 | --- | --- | --- |
+| 2026-11-29 | Aligned campaign field names, create/update schemas, lifecycle examples, and slot CRUD examples with the frontend/mock (`applicationStartDate`, `applicationEndDate`; duration belongs to schedule generation). | Make examples executable against the PA#3 schema and cover every endpoint in the table. |
 | 2026-11-26 | Aligned all 11 campaign endpoints, `{success, data}` response envelopes, status codes (`DRAFT`, `OPEN`, `CLOSED`, `CONFIRMED`), and IDs (`campaign_001`, `slot_001`) with `README.md` and `applications.md`. | Ensure `contract-check.mjs` passes all examples in alphabetical file order. |

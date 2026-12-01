@@ -60,7 +60,7 @@ let nextInterview = 6;
 let nextAssessment = 102;
 let nextNotification = 102;
 
-const now = () => new Date().toISOString();
+const now = () => isoVN(new Date());
 const pad = (n) => String(n).padStart(3, '0');
 const campaignById = (id) => db.campaigns.find((c) => c.id === id);
 const applicationById = (id) => db.applications.find((a) => a.id === id);
@@ -614,14 +614,11 @@ function handleOpenCampaign(req, res, campaignId) {
   const campaign = campaignById(campaignId);
   if (!campaign) return fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
   if (campaign.status !== 'DRAFT') {
-    return fail(res, 409, 'INVALID_CAMPAIGN_STATUS', 'Only a draft campaign can be opened');
+    return fail(res, 409, 'INVALID_CAMPAIGN_STATE', 'Only a draft campaign can be opened');
   }
   const details = campaignValidation(campaign);
   if (Object.keys(details).length) {
     return fail(res, 400, 'VALIDATION_ERROR', 'Validation failed', details);
-  }
-  if (db.campaigns.some((c) => c.id !== campaignId && c.status === 'OPEN')) {
-    return fail(res, 409, 'ACTIVE_CAMPAIGN_EXISTS', 'Another campaign is already open');
   }
   campaign.status = 'OPEN';
   return ok(res, { id: campaign.id, status: campaign.status }, { message: 'Campaign opened successfully' });
@@ -1357,6 +1354,7 @@ function handleMyInterviews(req, res, url) {
         id: entry.id,
         applicationId: entry.applicationId,
         campaignId: schedule?.campaignId,
+        positionId: entry.positionId,
         positionName: entry.positionName,
         applicant: {
           fullName: entry.applicantName,
