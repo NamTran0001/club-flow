@@ -155,3 +155,41 @@ export async function findActiveCampaignId() {
 
   return rows[0]?.id ?? null;
 }
+
+export async function listConfirmedInterviewRows(interviewerId, page, limit) {
+  const pool = getPool();
+
+  const { rows: countRows } = await pool.query(
+    `SELECT COUNT(*)::integer AS total
+     FROM interviews AS i
+     JOIN schedules AS s ON s.campaign_id = i.campaign_id
+     WHERE i.interviewer_id = $1
+       AND i.status IN ('CONFIRMED', 'COMPLETED')
+       AND s.status = 'CONFIRMED'`,
+    [interviewerId]
+  );
+
+  const { rows } = await pool.query(
+    `SELECT i.id, i.application_id, i.campaign_id,
+            i.start_time, i.end_time, i.status,
+            a.full_name AS applicant_name,
+            a.student_id,
+            p.id AS position_id,
+            p.name AS position_name,
+            r.id AS room_id,
+            r.name AS room_name
+     FROM interviews AS i
+     JOIN schedules AS s ON s.campaign_id = i.campaign_id
+     JOIN applications AS a ON a.id = i.application_id
+     JOIN positions AS p ON p.id = a.position_id
+     JOIN rooms AS r ON r.id = i.room_id
+     WHERE i.interviewer_id = $1
+       AND i.status IN ('CONFIRMED', 'COMPLETED')
+       AND s.status = 'CONFIRMED'
+     ORDER BY i.start_time, i.id
+     LIMIT $2 OFFSET $3`,
+    [interviewerId, limit, (page - 1) * limit]
+  );
+
+  return { rows, totalItems: countRows[0].total };
+}

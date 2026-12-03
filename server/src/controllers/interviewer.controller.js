@@ -5,6 +5,7 @@ import {
   getInterviewerProfile,
   getMyAssignments,
   getInterviewerAvailability,
+  getMyInterviews,
 } from '../services/interviewer.service.js';
 
 export async function listInterviewers(req, res, next) {
@@ -125,6 +126,33 @@ export async function readAvailability(req, res, next) {
       campaignId
     );
     return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+export async function readMyInterviews(req, res, next) {
+  try {
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
+
+    if (
+      !Number.isInteger(page) || page < 1 ||
+      !Number.isInteger(limit) || limit < 1 || limit > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid pagination',
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    }
+
+    const result = await getMyInterviews(req.user.id, page, limit);
+
+    return res.status(200).json({
+      success: true,
+      data: result.items,
+      pagination: result.pagination,
+    });
   } catch (error) {
     next(error);
   }

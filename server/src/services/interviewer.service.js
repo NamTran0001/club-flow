@@ -4,6 +4,7 @@ import {
   listMyAssignmentDetails,
   listAvailabilityRows,
   findActiveCampaignId,
+  listConfirmedInterviewRows,
 } from '../repositories/interviewer.repository.js';
 import { findUserById } from '../repositories/user.repository.js';
 import {
@@ -276,4 +277,39 @@ export async function getInterviewerAvailability(interviewerId, campaignId) {
     endTime: row.end_time.toISOString(),
     isAvailable: row.is_available,
   }));
+}
+
+export async function getMyInterviews(interviewerId, page, limit) {
+  const { rows, totalItems } = await listConfirmedInterviewRows(
+    interviewerId,
+    page,
+    limit
+  );
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      applicationId: row.application_id,
+      campaignId: row.campaign_id,
+      applicant: {
+        fullName: row.applicant_name,
+        studentId: row.student_id,
+      },
+      positionId: row.position_id,
+      positionName: row.position_name,
+      startTime: row.start_time.toISOString(),
+      endTime: row.end_time.toISOString(),
+      room: {
+        id: row.room_id,
+        name: row.room_name,
+      },
+      status: row.status,
+    })),
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages: Math.ceil(totalItems / limit),
+    },
+  };
 }

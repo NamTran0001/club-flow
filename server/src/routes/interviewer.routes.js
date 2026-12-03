@@ -9,6 +9,7 @@ import {
   readMyAssignments,
   readAvailability,
   readInterviewer,
+  readMyInterviews,
 } from '../controllers/interviewer.controller.js';
 
 const router = Router();
@@ -54,6 +55,12 @@ router.get(
   authenticateToken,
   authorizeRoles(ROLES.EXECUTIVE, ROLES.INTERVIEWER),
   readInterviewer
+);
+router.get(
+  '/me/interviews',
+  authenticateToken,
+  authorizeRoles(ROLES.INTERVIEWER),
+  readMyInterviews
 );
 
 export default router;
