@@ -344,3 +344,42 @@ export async function updateDraftScheduleEntry(
     client.release();
   }
 }
+
+export async function saveDraftSchedule(campaignId, validate) {
+  const client = await getPool().connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows: campaigns } = await client.query(
+      'SELECT id, status FROM campaigns WHERE id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    const { rows: schedules } = await client.query(
+      'SELECT status FROM schedules WHERE campaign_id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    validate({
+      campaign: campaigns[0] ?? null,
+      schedule: schedules[0] ?? null,
+    });
+
+    const { rows } = await client.query(
+      `UPDATE schedules
+       SET updated_at = NOW()
+       WHERE campaign_id = $1
+       RETURNING updated_at`,
+      [campaignId]
+    );
+
+    await client.query('COMMIT');
+    return rows[0].updated_at;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

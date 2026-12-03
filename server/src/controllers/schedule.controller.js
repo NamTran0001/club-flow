@@ -3,6 +3,7 @@ import {
   generateSchedule,
   editScheduleEntry,
   assignScheduleEntry,
+  saveSchedule,
 } from '../services/schedule.service.js';
 
 export async function readSchedule(req, res, next) {
@@ -58,6 +59,19 @@ export async function createScheduleEntry(req, res, next) {
     return res.status(200).json({
       success: true,
       message: 'Interview entry assigned',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function saveScheduleDraft(req, res, next) {
+  try {
+    const data = await saveSchedule(req.params.campaignId);
+    return res.status(200).json({
+      success: true,
+      message: 'Schedule saved',
       data,
     });
   } catch (error) {

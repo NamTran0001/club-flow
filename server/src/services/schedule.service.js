@@ -4,6 +4,7 @@ import {
   listScheduleEntryRows,
   replaceDraftSchedule,
   updateDraftScheduleEntry,
+  saveDraftSchedule,
 } from '../repositories/schedule.repository.js';
 
 function httpError(status, code, message) {
@@ -625,4 +626,36 @@ export async function assignScheduleEntry(campaignId, body) {
     },
     body.applicationId
   );
+}
+
+export async function saveSchedule(campaignId) {
+  const savedAt = await saveDraftSchedule(
+    campaignId,
+    ({ campaign, schedule }) => {
+      if (!campaign) {
+        throw httpError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+      }
+
+      if (!schedule) {
+        throw httpError(404, 'SCHEDULE_NOT_FOUND', 'Schedule not found');
+      }
+
+      if (
+        schedule.status === 'CONFIRMED' ||
+        ['CONFIRMED', 'COMPLETED'].includes(campaign.status)
+      ) {
+        throw httpError(
+          409,
+          'SCHEDULE_ALREADY_CONFIRMED',
+          'Confirmed schedule cannot be saved as a draft'
+        );
+      }
+    }
+  );
+
+  return {
+    campaignId,
+    status: 'DRAFT',
+    savedAt: savedAt.toISOString(),
+  };
 }
