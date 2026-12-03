@@ -3,6 +3,9 @@ import { errorMiddleware } from './middleware/error.middleware.js';
 import authRoutes from './routes/auth.routes.js';
 import campaignRoutes from './routes/campaign.routes.js';
 import applicationRoutes from './routes/application.routes.js';
+import interviewerRoutes from './routes/interviewer.routes.js';
+import roomRoutes from './routes/room.routes.js';
+import scheduleRoutes from './routes/schedule.routes.js';
 
 const app = express();
 
@@ -23,6 +26,9 @@ app.get('/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/applications', applicationRoutes);
+app.use('/api/interviewers', interviewerRoutes);
+app.use('/api/rooms', roomRoutes);
+app.use('/api/campaigns', scheduleRoutes);
 
 // 404 for unknown API paths.
 app.use('/api', (_req, res) => {
