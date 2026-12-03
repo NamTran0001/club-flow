@@ -193,3 +193,22 @@ export async function listConfirmedInterviewRows(interviewerId, page, limit) {
 
   return { rows, totalItems: countRows[0].total };
 }
+export async function hasAssignedConfirmedInterview(
+  applicationId,
+  interviewerId
+) {
+  const { rows } = await getPool().query(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM interviews AS i
+       JOIN schedules AS s ON s.campaign_id = i.campaign_id
+       WHERE i.application_id = $1
+         AND i.interviewer_id = $2
+         AND i.status IN ('CONFIRMED', 'COMPLETED')
+         AND s.status = 'CONFIRMED'
+     ) AS allowed`,
+    [applicationId, interviewerId]
+  );
+
+  return rows[0].allowed;
+}

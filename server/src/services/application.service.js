@@ -4,6 +4,7 @@
 //       availability slots from the campaign, campaign OPEN).
 //   R3 - one application per applicant per position (409 duplicate).
 //   S5 - secure CV upload (magic bytes, safe filenames, ownership on access).
+import { hasAssignedConfirmedInterview } from '../repositories/interviewer.repository.js';
 import {
   findApplicationByApplicantPosition,
   findApplicationById,
@@ -130,10 +131,13 @@ export async function getApplicationDetail(applicationId, viewerUser) {
   const isApplicantOwner = viewerUser.role === 'APPLICANT' && viewerUser.id === app.applicant_id;
 
   if (!isExecutive && !isApplicantOwner) {
-    // Interviewers may read only applications attached to an interview assigned
-    // to them. Assignment data lives in the schedule module (Member 2). Until
-    // that table exists, deny interviewer access (secure default, S4).
-    return { kind: 'FORBIDDEN' };
+    const isAssignedInterviewer =
+      viewerUser.role === 'INTERVIEWER' &&
+      await hasAssignedConfirmedInterview(applicationId, viewerUser.id);
+
+    if (!isAssignedInterviewer) {
+      return { kind: 'FORBIDDEN' };
+    }
   }
 
   return {
