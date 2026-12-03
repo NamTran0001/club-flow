@@ -42,20 +42,21 @@ Content-Type: application/json
   "data": [
     {
       "id": "u-int-content",
-      "fullName": "Trần Thanh Tùng",
+      "fullName": "Phan Minh Đức",
       "email": "int-content@clubflow.test",
-      "positionIds": ["position_001"],
-      "availabilitySlotIds": ["slot_001", "slot_002", "slot_003"]
+      "role": "INTERVIEWER",
+      "assignments": [{"campaignId": "campaign_001", "positionIds": ["position_001"]}]
     },
     {
       "id": "u-int-comms",
-      "fullName": "Ngô Ngọc Yến",
+      "fullName": "Trần Thanh Tùng",
       "email": "int-comms@clubflow.test",
-      "positionIds": ["position_002"],
-      "availabilitySlotIds": ["slot_001", "slot_003", "slot_004"]
+      "role": "INTERVIEWER",
+      "assignments": [{"campaignId": "campaign_001", "positionIds": ["position_002"]}]
     },
     ...
-  ]
+  ],
+  "pagination": {"page": 1, "limit": 10, "totalItems": 3, "totalPages": 1}
 }
 ```
 
@@ -87,17 +88,13 @@ Content-Type: application/json
 
 {
   "success": true,
-  "data": {
-    "interviewerId": "u-int-content",
-    "campaignId": "campaign_001",
-    "positions": [
-      {
-        "id": "position_001",
-        "department": "Media & Communications",
-        "name": "Content Creator"
-      }
-    ]
-  }
+  "data": [
+    {
+      "campaignId": "campaign_001",
+      "campaignName": "Tuyển thành viên CLB Công nghệ thông tin 2026",
+      "positions": [{"id": "position_001", "name": "Content Creator", "department": "Ban Nội dung"}]
+    }
+  ]
 }
 ```
 
@@ -122,7 +119,7 @@ Returns only the confirmed interviews assigned to the signed-in Interviewer (Ste
 
 ```http
 GET /api/interviewers/me/interviews
-Authorization: Bearer {{token:int-content}}
+Authorization: Bearer {{token:int-comms}}
 ```
 
 ```http
@@ -133,22 +130,23 @@ Content-Type: application/json
   "success": true,
   "data": [
     {
-      "id": "interview_001",
-      "applicationId": "application_001",
-      "applicantName": "Nguyễn Minh Anh",
-      "studentId": "24120101",
-      "positionId": "position_001",
+      "id": "interview_101",
+      "applicationId": "application_101",
+      "campaignId": "campaign_002",
+      "applicant": {
+        "fullName": "Lê Thu Hà",
+        "studentId": "24120103"
+      },
+      "positionId": "position_101",
       "positionName": "Content Creator",
-      "date": "2026-11-05",
-      "startTime": "09:00",
-      "endTime": "09:20",
-      "roomId": "room_001",
-      "roomName": "Phòng A",
-      "cvUrl": "/api/applications/application_001/cv",
-      "assessmentStatus": "PENDING"
+      "startTime": "2025-11-05T09:00:00+07:00",
+      "endTime": "2025-11-05T09:20:00+07:00",
+      "room": {"id": "room_a", "name": "Phòng A"},
+      "status": "COMPLETED"
     },
     ...
-  ]
+  ],
+  "pagination": {"page": 1, "limit": 10, "totalItems": 1, "totalPages": 1}
 }
 ```
 
@@ -193,10 +191,10 @@ Content-Type: application/json
   "success": true,
   "data": {
     "id": "u-int-content",
-    "fullName": "Trần Thanh Tùng",
-    "email": "int-content@clubflow.test",
-    "positionIds": ["position_001"],
-    "availabilitySlotIds": ["slot_001", "slot_002", "slot_003"]
+      "fullName": "Phan Minh Đức",
+      "email": "int-content@clubflow.test",
+      "role": "INTERVIEWER",
+      "assignments": [{"campaignId": "campaign_001", "positionIds": ["position_001"]}]
   }
 }
 ```
@@ -302,11 +300,17 @@ Content-Type: application/json
 
 {
   "success": true,
-  "data": {
-    "interviewerId": "u-int-content",
-    "campaignId": "campaign_001",
-    "slotIds": ["slot_001", "slot_002", "slot_003"]
-  }
+  "data": [
+    {
+      "id": "availability_001",
+      "interviewerId": "u-int-content",
+      "campaignId": "campaign_001",
+      "startTime": "2026-11-05T09:00:00+07:00",
+      "endTime": "2026-11-05T11:00:00+07:00",
+      "isAvailable": true
+    },
+    ...
+  ]
 }
 ```
 
@@ -331,7 +335,7 @@ Content-Type: application/json
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `campaignId` | string | Yes | Must exist and not be `CONFIRMED`. |
-| `slotIds` | array of string | Yes | Valid slot ids from `GET /api/campaigns/{campaignId}/slots`. |
+| `slots` | array of object | Yes | Replacement intervals with `startTime` and `endTime` on the campaign interview date; intervals may not overlap. |
 
 ### Example
 
@@ -342,7 +346,10 @@ Content-Type: application/json
 
 {
   "campaignId": "campaign_001",
-  "slotIds": ["slot_001", "slot_002", "slot_003"]
+  "slots": [
+    {"startTime": "2026-11-05T09:00:00+07:00", "endTime": "2026-11-05T11:00:00+07:00"},
+    {"startTime": "2026-11-05T11:20:00+07:00", "endTime": "2026-11-05T12:00:00+07:00"}
+  ]
 }
 ```
 
@@ -352,11 +359,14 @@ Content-Type: application/json
 
 {
   "success": true,
-  "message": "Interviewer availability updated",
+  "message": "Interviewer availability updated successfully",
   "data": {
     "interviewerId": "u-int-content",
     "campaignId": "campaign_001",
-    "slotIds": ["slot_001", "slot_002", "slot_003"]
+    "slots": [
+      {"id": "availability_001", "startTime": "2026-11-05T09:00:00+07:00", "endTime": "2026-11-05T11:00:00+07:00"},
+      {"id": "availability_002", "startTime": "2026-11-05T11:20:00+07:00", "endTime": "2026-11-05T12:00:00+07:00"}
+    ]
   }
 }
 ```

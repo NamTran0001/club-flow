@@ -1,0 +1,341 @@
+// Application service (C5 submission, C6 tracking).
+// Business rules from docs/api/applications.md and the brief:
+//   R2 - validate before store (CV PDF <= 5 MB, statement <= 300 words,
+//       availability slots from the campaign, campaign OPEN).
+//   R3 - one application per applicant per position (409 duplicate).
+//   S5 - secure CV upload (magic bytes, safe filenames, ownership on access).
+import {
+  findApplicationByApplicantPosition,
+  findApplicationById,
+  insertApplication,
+  listMyApplications as repoListMyApplications,
+} from '../repositories/application.repository.js';
+import { findCampaignById } from '../repositories/campaign.repository.js';
+import { findUserById } from '../repositories/user.repository.js';
+import { getPool } from '../config/database.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const MAX_CV_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_MOTIVATION_WORDS = 300;
+const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(process.cwd(), 'uploads'));
+
+function applicationCode(id) {
+  const number = Number(String(id).replace(/^application_/, ''));
+  return Number.isFinite(number) ? `A${String(number).padStart(2, '0')}` : `A${id}`;
+}
+
+function wordCount(text) {
+  return String(text || '').trim().split(/\s+/).filter(Boolean).length;
+}
+
+function isPdfBuffer(buffer) {
+  return Buffer.isBuffer(buffer) && buffer.length >= 5 && buffer.subarray(0, 5).toString('latin1') === '%PDF-';
+}
+
+function safeStorageName() {
+  // Accepted files are always PDFs (validated by magic bytes), so store every
+  // CV under a server-made-up name with a .pdf extension. The original name is
+  // never used in a storage path (no path traversal).
+  return `${crypto.randomBytes(12).toString('hex')}.pdf`;
+}
+
+function mapApplicationListRow(row) {
+  return {
+    id: row.id,
+    applicationCode: applicationCode(row.id),
+    campaignId: row.campaign_id,
+    campaignName: row.campaign_name || '',
+    positionId: row.position_id,
+    positionName: row.position_name || '',
+    studentId: row.student_id,
+    fullName: row.full_name,
+    email: row.email,
+    status: row.status,
+    submittedAt: row.submitted_at,
+    interview: null,
+  };
+}
+
+function mapApplicationDetailRow(row, includeNotes) {
+  const availabilitySlotIds = row.availability_slot_ids
+    ? (Array.isArray(row.availability_slot_ids)
+      ? row.availability_slot_ids
+      : JSON.parse(row.availability_slot_ids))
+    : [];
+
+  const data = {
+    id: row.id,
+    applicationCode: applicationCode(row.id),
+    campaignId: row.campaign_id,
+    campaignName: row.campaign_name || '',
+    positionId: row.position_id,
+    positionName: row.position_name || '',
+    studentId: row.student_id,
+    fullName: row.full_name,
+    email: row.email,
+    phone: row.phone,
+    cvUrl: `/api/applications/${row.id}/cv`,
+    cvFileName: row.cv_file_name,
+    cvSizeBytes: row.cv_size_bytes,
+    motivationStatement: row.motivation_statement,
+    availabilitySlotIds: availabilitySlotIds,
+    status: row.status,
+    submittedAt: row.submitted_at,
+    interview: null,
+  };
+
+  if (includeNotes) {
+    data.internalNotes = row.internal_notes || '';
+  }
+  return data;
+}
+
+/**
+ * C6 - List the authenticated Applicant's applications.
+ * The list shape matches docs/api/applications.md (no internalNotes, no applicantId).
+ */
+export async function getMyApplications({ applicantId, status, page, limit }) {
+  const { items, totalItems } = await repoListMyApplications({
+    applicantId,
+    status,
+    page,
+    limit,
+  });
+  return {
+    items: items.map(mapApplicationListRow),
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages: Math.ceil(totalItems / limit) || 0,
+    },
+  };
+}
+
+/**
+ * C6 - Read one application with ownership / authorization checks.
+ * viewerUser: { id, role } from the authenticated token.
+ */
+export async function getApplicationDetail(applicationId, viewerUser) {
+  const app = await findApplicationById(applicationId);
+  if (!app) return { kind: 'NOT_FOUND' };
+
+  const isExecutive = viewerUser.role === 'EXECUTIVE';
+  const isApplicantOwner = viewerUser.role === 'APPLICANT' && viewerUser.id === app.applicant_id;
+
+  if (!isExecutive && !isApplicantOwner) {
+    // Interviewers may read only applications attached to an interview assigned
+    // to them. Assignment data lives in the schedule module (Member 2). Until
+    // that table exists, deny interviewer access (secure default, S4).
+    return { kind: 'FORBIDDEN' };
+  }
+
+  return {
+    kind: 'OK',
+    data: mapApplicationDetailRow(app, isExecutive),
+    // cv_storage_name is internal: used to serve the file, never sent to the client.
+    storageName: app.cv_storage_name,
+  };
+}
+
+/**
+ * C5 - Submit an application with a CV.
+ * Runs in a transaction: generate ID, store CV, insert application. On any
+ * failure the uploaded CV file is removed so nothing is left stored (S5, R2).
+ */
+export async function submitApplication(applicantUser, fields, cvFile) {
+  const {
+    campaignId, positionId, studentId, fullName, email, phone,
+    motivationStatement, availabilitySlotIdsRaw,
+  } = fields;
+
+  // --- 1. Required fields ---
+  const details = {};
+  const required = ['campaignId', 'positionId', 'studentId', 'fullName', 'email', 'phone', 'motivationStatement', 'availabilitySlotIdsRaw'];
+  for (const key of required) {
+    const value = fields[key];
+    const missing = value === undefined || value === null || value === '';
+    if (missing) details[key] = 'This field is required';
+  }
+  if (!cvFile) details.cv = 'This field is required';
+  if (Object.keys(details).length) {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = details;
+    throw error;
+  }
+
+  // --- 2. Campaign exists ---
+  const campaign = await findCampaignById(campaignId);
+  if (!campaign) {
+    const error = new Error('Campaign not found');
+    error.status = 404;
+    error.code = 'CAMPAIGN_NOT_FOUND';
+    throw error;
+  }
+
+  // --- 3. Position exists and belongs to campaign ---
+  const positions = await findPositionsByCampaign(campaignId);
+  const position = positions.find((p) => p.id === positionId);
+  if (!position) {
+    const error = new Error('Position not found');
+    error.status = 404;
+    error.code = 'POSITION_NOT_FOUND';
+    throw error;
+  }
+
+  // --- 4. availabilitySlotIds: parse, non-empty, exist & belong to campaign ---
+  let parsedSlots;
+  try {
+    parsedSlots = JSON.parse(availabilitySlotIdsRaw);
+  } catch {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = { availabilitySlotIds: 'Must be a valid JSON array of slot IDs.' };
+    throw error;
+  }
+  if (!Array.isArray(parsedSlots) || parsedSlots.length === 0) {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = { availabilitySlotIds: 'At least one interview slot must be selected.' };
+    throw error;
+  }
+  // Use the slots table to check campaign slot membership.
+  const { rows: slotRows } = await getPool().query(
+    'SELECT id FROM slots WHERE campaign_id = $1',
+    [campaignId]
+  );
+  const validSlotIds = new Set(slotRows.map((s) => s.id));
+  if (
+    new Set(parsedSlots).size !== parsedSlots.length ||
+    parsedSlots.some((id) => !validSlotIds.has(id))
+  ) {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = {
+      availabilitySlotIds: 'One or more interview slots do not exist or do not belong to this campaign.',
+    };
+    throw error;
+  }
+
+  // --- 5. Campaign must be OPEN ---
+  if (campaign.status !== 'OPEN') {
+    const error = new Error('The campaign is not accepting applications');
+    error.status = 409;
+    error.code = 'CAMPAIGN_CLOSED';
+    throw error;
+  }
+
+  // --- 6. CV: magic bytes (%PDF-), not name or declared MIME (S5) ---
+  if (!isPdfBuffer(cvFile.buffer)) {
+    const error = new Error('CV must be a PDF file');
+    error.status = 400;
+    error.code = 'INVALID_CV_FORMAT';
+    throw error;
+  }
+
+  // --- 8. CV: size <= 5 MB ---
+  if (cvFile.size > MAX_CV_SIZE) {
+    const error = new Error('CV must not exceed 5 MB');
+    error.status = 400;
+    error.code = 'CV_TOO_LARGE';
+    throw error;
+  }
+
+  // --- 9. Motivation statement <= 300 words ---
+  if (wordCount(motivationStatement) > MAX_MOTIVATION_WORDS) {
+    const error = new Error('Motivation statement must not exceed 300 words');
+    error.status = 400;
+    error.code = 'MOTIVATION_TOO_LONG';
+    throw error;
+  }
+
+  // --- 10. Duplicate application (one per applicant per position) ---
+  const existing = await findApplicationByApplicantPosition(campaignId, positionId, applicantUser.id);
+  if (existing) {
+    const error = new Error('You have already applied for this position. Open the existing application.');
+    error.status = 409;
+    error.code = 'APPLICATION_ALREADY_EXISTS';
+    error.details = {
+      existingApplicationId: existing.id,
+      existingApplicationCode: applicationCode(existing.id),
+    };
+    throw error;
+  }
+
+  // --- 11. Create in a transaction: store CV + insert application ---
+  const storageName = safeStorageName();
+  const storagePath = path.join(UPLOAD_DIR, storageName);
+  const id = await generateApplicationId();
+
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    // Write the CV file before the commit so it exists; if the DB write fails
+    // we remove it in the catch block (nothing is left stored).
+    fs.writeFileSync(storagePath, cvFile.buffer);
+
+    const submittedAt = new Date().toISOString();
+    await client.query(
+      `INSERT INTO applications (
+        id, campaign_id, position_id, applicant_id, student_id, full_name, email,
+        phone, cv_file_name, cv_size_bytes, cv_storage_name, motivation_statement,
+        availability_slot_ids, status, submitted_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [
+        id, campaignId, positionId, applicantUser.id, studentId, fullName, email,
+        phone, cvFile.originalname, cvFile.size, storageName,
+        motivationStatement, JSON.stringify(parsedSlots), 'PENDING', submittedAt,
+      ]
+    );
+
+    await client.query('COMMIT');
+    return {
+      id,
+      applicationCode: applicationCode(id),
+      campaignId,
+      positionId,
+      applicantId: applicantUser.id,
+      status: 'PENDING',
+      submittedAt,
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    // Clean up the uploaded file so a failed submission leaves nothing stored.
+    try {
+      if (fs.existsSync(storagePath)) fs.unlinkSync(storagePath);
+    } catch {}
+    // A concurrent submission can hit the unique index; surface it as the
+    // contract's duplicate error instead of a 500.
+    if (error.code === '23505') {
+      const existing = await findApplicationByApplicantPosition(campaignId, positionId, applicantUser.id);
+      const dup = new Error('You have already applied for this position. Open the existing application.');
+      dup.status = 409;
+      dup.code = 'APPLICATION_ALREADY_EXISTS';
+      dup.details = existing
+        ? { existingApplicationId: existing.id, existingApplicationCode: applicationCode(existing.id) }
+        : {};
+      throw dup;
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function generateApplicationId() {
+  const { rows } = await getPool().query(
+    'SELECT COALESCE(MAX(CAST(substring(id, \'\\d+\') AS INTEGER)), 0) AS n FROM applications'
+  );
+  const next = Number.parseInt(rows[0].n, 10) + 1;
+  return `application_${String(next).padStart(3, '0')}`;
+}
+
+// Expose helpers and storage directory for controllers and tests.
+export { applicationCode, wordCount, isPdfBuffer, safeStorageName, UPLOAD_DIR };

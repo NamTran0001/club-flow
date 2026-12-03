@@ -60,6 +60,14 @@
         "id": "availability_021",
         "interviewerId": "u-int-tech",
         "campaignId": "campaign_001",
+        "startTime": "2026-11-05T09:00:00+07:00",
+        "endTime": "2026-11-05T09:20:00+07:00",
+        "isAvailable": true
+      },
+      {
+        "id": "availability_022",
+        "interviewerId": "u-int-tech",
+        "campaignId": "campaign_001",
         "startTime": "2026-11-05T10:00:00+07:00",
         "endTime": "2026-11-05T10:20:00+07:00",
         "isAvailable": true

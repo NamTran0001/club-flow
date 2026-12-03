@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.jsx';
+import { AppLayout } from '../components/AppLayout.jsx';
 import './exec.css';
 
 function toTime(iso) {
@@ -164,11 +165,11 @@ export function ExecInterviewSetupPage() {
     );
   }
 
-  if (loading) return <LoadingState message="Đang tải danh sách người phỏng vấn và phòng..." />;
-  if (loadError) return <ErrorState message={loadError} onRetry={loadData} />;
+  if (loading) return <AppLayout><LoadingState message="Đang tải danh sách người phỏng vấn và phòng..." /></AppLayout>;
+  if (loadError) return <AppLayout><ErrorState message={loadError} onRetry={loadData} /></AppLayout>;
 
   return (
-    <div>
+    <AppLayout>
       <div className="page-header">
         <div>
           <h1>Thiết lập phỏng vấn</h1>
@@ -360,6 +361,6 @@ export function ExecInterviewSetupPage() {
           })
         )}
       </section>
-    </div>
+    </AppLayout>
   );
 }

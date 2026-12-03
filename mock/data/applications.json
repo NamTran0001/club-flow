@@ -14,7 +14,11 @@
     "status": "SHORTLISTED",
     "submittedAt": "2026-10-18T09:15:00+07:00",
     "internalNotes": "Portfolio tốt, phù hợp định hướng nội dung.",
-    "reviewedAt": "2026-10-25T10:00:00+07:00"
+    "reviewedAt": "2026-10-25T10:00:00+07:00",
+    "availabilitySlotIds": [
+      "slot_001",
+      "slot_003"
+    ]
   },
   {
     "id": "application_002",
@@ -31,7 +35,10 @@
     "status": "SHORTLISTED",
     "submittedAt": "2026-10-18T09:20:00+07:00",
     "internalNotes": "Kinh nghiệm truyền thông tốt.",
-    "reviewedAt": "2026-10-25T10:05:00+07:00"
+    "reviewedAt": "2026-10-25T10:05:00+07:00",
+    "availabilitySlotIds": [
+      "slot_001"
+    ]
   },
   {
     "id": "application_003",
@@ -48,7 +55,10 @@
     "status": "SHORTLISTED",
     "submittedAt": "2026-10-19T08:30:00+07:00",
     "internalNotes": "Thái độ tích cực.",
-    "reviewedAt": "2026-10-25T10:10:00+07:00"
+    "reviewedAt": "2026-10-25T10:10:00+07:00",
+    "availabilitySlotIds": [
+      "slot_002"
+    ]
   },
   {
     "id": "application_004",
@@ -65,7 +75,10 @@
     "status": "SHORTLISTED",
     "submittedAt": "2026-10-20T14:00:00+07:00",
     "internalNotes": "Bài viết mẫu rõ ràng.",
-    "reviewedAt": "2026-10-25T10:15:00+07:00"
+    "reviewedAt": "2026-10-25T10:15:00+07:00",
+    "availabilitySlotIds": [
+      "slot_002"
+    ]
   },
   {
     "id": "application_005",
@@ -82,7 +95,10 @@
     "status": "SHORTLISTED",
     "submittedAt": "2026-10-21T11:45:00+07:00",
     "internalNotes": "Có nền tảng lập trình.",
-    "reviewedAt": "2026-10-25T10:20:00+07:00"
+    "reviewedAt": "2026-10-25T10:20:00+07:00",
+    "availabilitySlotIds": [
+      "slot_001"
+    ]
   },
   {
     "id": "application_006",
@@ -98,7 +114,10 @@
     "motivationStatement": "Em mong muốn tham gia Ban Truyền thông để nâng cao kỹ năng viết bài.",
     "status": "PENDING",
     "submittedAt": "2026-10-22T16:10:00+07:00",
-    "internalNotes": ""
+    "internalNotes": "",
+    "availabilitySlotIds": [
+      "slot_003"
+    ]
   },
   {
     "id": "application_007",
@@ -115,7 +134,10 @@
     "status": "REJECTED",
     "submittedAt": "2026-10-23T10:00:00+07:00",
     "internalNotes": "Chưa đáp ứng yêu cầu viết.",
-    "reviewedAt": "2026-10-25T10:25:00+07:00"
+    "reviewedAt": "2026-10-25T10:25:00+07:00",
+    "availabilitySlotIds": [
+      "slot_004"
+    ]
   },
   {
     "id": "application_008",
@@ -131,7 +153,10 @@
     "motivationStatement": "Em mong muốn tham gia Ban Kỹ thuật để đóng góp cho các hoạt động sinh viên.",
     "status": "PENDING",
     "submittedAt": "2026-10-24T09:00:00+07:00",
-    "internalNotes": ""
+    "internalNotes": "",
+    "availabilitySlotIds": [
+      "slot_004"
+    ]
   },
   {
     "id": "application_101",
@@ -148,6 +173,9 @@
     "status": "SHORTLISTED",
     "submittedAt": "2025-10-10T09:00:00+07:00",
     "internalNotes": "Hồ sơ năm 2025.",
-    "reviewedAt": "2025-10-21T09:00:00+07:00"
+    "reviewedAt": "2025-10-21T09:00:00+07:00",
+    "availabilitySlotIds": [
+      "slot_101"
+    ]
   }
 ]

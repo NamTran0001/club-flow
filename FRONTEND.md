@@ -107,11 +107,20 @@ No other dependency is added without asking the team first.
 
 ## 7. Not done
 
-- C2 is implemented. C1 and C3–C11 are not built yet; each role home is a
-  placeholder that shows the signed-in user from the API.
-- The mock keeps uploaded CV bytes only in memory; it does not persist files.
-- The mock does not run an optimiser: the draft schedule is fixed seed data,
-  with edit/resolve/assign endpoints that recheck overlaps.
+All steps C1–C11 have corresponding screens wired to the API contract
+(`client/src/pages/`). What remains unverified (not checked in a browser run):
+
+- Full browser walkthrough of every route at 360px, 768px and 1280px, opened
+  directly and after reload.
+- W3C Nu Html Checker validation on the rendered DOM of each main screen.
+- `MOCK_MODE=slow` loading states, `MOCK_MODE=error` error+Retry, and
+  `MOCK_MODE=empty` empty states on each data screen.
+- End-to-end browser execution of C1–C9 (the C10→C11 API workflow was verified
+  directly against the mock; see AI-LOG.md).
+
+The mock keeps uploaded CV bytes only in memory; it does not persist files.
+The mock does not run an optimiser: the draft schedule is fixed seed data,
+with edit/resolve/assign endpoints that recheck overlaps.
 
 ## 8. Changes
 

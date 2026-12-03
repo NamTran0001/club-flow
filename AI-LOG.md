@@ -1,27 +1,29 @@
-# AI Collaboration Log (AI-LOG.md)
+# AI-LOG.md — ClubFlow PA#4
 
-## Entry 1 — Project Rules & Base Stylesheet (`AGENTS.md`, `styles.css`)
-- **Tool:** Gemini
-- **Request:** Define project constraints in `AGENTS.md` and create a mobile-first stylesheet (`styles.css`) with a strict custom-property spacing scale (`--space-1` to `--space-10`), 16px body font size, >= 4.5:1 contrast ratio, and >= 44px tap targets.
-- **Changed:** Checked `--space-*` usage by reading `styles.css`, 3 widths in DevTools, and the colour picker for contrast; found no problem.
-- **Rejected:** Rejected the assistant's suggestion to load Google Fonts (`Inter`) from a CDN so the prototype works 100% offline.
+## How to use it
 
-## Entry 2 — Screen 1: Create Recruitment Campaign (`index.html`)
-- **Tool:** Gemini
-- **Request:** Build `index.html` covering campaign overview, opening/closing dates (`2026-10-15` to `2026-10-30`), application instructions, 3 departments/positions (total quota 7), and form navigation to `review.html`.
-- **Changed:** At `1280px` width, the 3 position `<fieldset>` blocks initially stayed stacked in a single full-width column. Caught during our `1280px` DevTools viewport check (Criterion 2 requires multi-column adaptation on wide screens). We asked the assistant to wrap the three fieldsets in `.positions-grid` (`grid-template-columns: repeat(3, minmax(0, 1fr))` at `@media (min-width: 1024px)`) and added a `+ Thêm vị trí (mô phỏng)` button. Verified 0 errors in the W3C Nu Html Checker and checked `<fieldset>`/`<legend>` and `<label>` associations in the DevTools Accessibility pane.
-- **Rejected:** Rejected placeholder text that mentioned "complete verified student credentials" because university account verification is under *Not Building* in the ClubFlow brief.
+- One entry per task where an assistant did part of the work.
+- Three honest lines are enough. This is an account, not a transcript.
+- Write it as you go. Reconstructing it the night before never reads true.
 
-## Entry 3 — Screen 2: Application Review (`review.html`)
-- **Tool:** Gemini
-- **Request:** Build `review.html` with campaign statistics (8 applications from 7 applicants: 5 Shortlisted, 2 Pending, 1 Rejected), filter controls, an 8-row application table, and accessible application drawers using `<details>`.
-- **Changed:**
-  1. When testing with JavaScript disabled (`Ctrl+Shift+P` -> `Disable JavaScript`) and inspecting the DevTools Accessibility pane, all `<details class="app-detail">` elements were collapsed by default, hiding the motivation statement, CV attachment, reviewer notes `<textarea>`, and `Shortlist Candidate` / `Reject` buttons from users. We added the `open` attribute to all `<details>` elements (`#a01` through `#a08`) so that every applicant review drawer is fully expanded and clickable by default, and wrapped all drawer items inside a `<section class="panel">` with an `<h2>` heading so the heading outline never skips a level. We fixed it ourselves.
-  2. Added `.review-workspace` to place the application table and the application drawer side-by-side at `1280px` while keeping both readable at every width.
-- **Rejected:** Rejected a fixed-position overlay drawer that covered the application table on desktop screens.
+## 2026-12-01 — Shared backend foundation + Auth (C2)
+Tool: Claude Code (OpenCode).
+Asked for: Build the Express backend foundation (PostgreSQL pool, migrations, shared user repository, JWT auth middleware, error handling) and the C2 auth endpoints (login/me/logout) per docs/api/auth.md and the backend convention.
+Kept: the contract response field shapes exactly (accessToken, user {id, fullName, email, role}); the demo account credentials and IDs from mock/data/users.json; bcryptjs for hashing (native bcrypt is banned by `npm ci --ignore-scripts`).
+Changed: `authenticateToken` loads the user from the DB and rejects inactive/deleted accounts; JWT uses HS256 with `issuer`/`audience` and `algorithms: ['HS256']` so `alg:none` is rejected.
+Rejected: a JWT_SECRET fallback like `process.env.JWT_SECRET || 'secret'` (S2 requires the server to refuse to start without the secret).
 
-## Entry 4 — Screen 3: Interview Scheduling (`interview.html`)
-- **Tool:** Gemini
-- **Request:** Build `interview.html` for the 5 Shortlisted applications (`A01`–`A05`) on `2026-11-05` with interviewer/room lists, draft schedule table, conflict detection, and confirmation gate.
-- **Changed:** The first draft had `4 Proposed`, `1 Unassigned`, and `0 Conflict`, and omitted the per-row Action column (`Edit`, `Resolve`, `+ Assign Slot`). Caught when cross-checking against Section 3.2 (Step 4) and Section 3.4 of the ClubFlow brief. We updated the schedule so student `Nguyễn Minh Anh` has both `A01` and `A02` scheduled at `09:00–09:20` on `05/11/2026`, creating a genuine 2-row student overlap (`2 Proposed + 2 Conflict + 1 Unassigned = 5 Shortlisted`) and added the `Thao tác` action column.
-- **Rejected:** Rejected sample interviewer names that overlapped with applicant names (`Trần Gia Huy`, `Hoàng Thảo Vy`).
+## 2026-12-01 — Public campaigns (C1), application submission (C5), my applications (C6), secure CV upload (S5)
+Tool: Claude Code (OpenCode).
+Asked for: Implement GET /api/campaigns, GET /api/campaigns/{id}, POST /api/applications (multipart CV), GET /api/applications/me, GET /api/applications/{id}, and GET /api/applications/{id}/cv with ownership checks and secure file storage.
+Kept: the mock's submission validation order (slots → campaign OPEN → CV magic bytes → motivation → duplicate); the contract field sets for /me and /:id (no applicantId in applicant responses, since contract-check compares field names strictly); deterministic seed data mirroring mock/data/.
+Changed: CV acceptance switched from filename-extension check to magic-bytes (`%PDF-`) only, so a real PDF named `../../index.js` is stored under a server-made-up safe name (S5); removed `applicantId` from /me and /:id responses because the contract examples don't include it.
+Rejected: multer `fileFilter` rejecting by extension (would wrongly reject S5's dangerous-name PDF); storing CVs under the original filename (path-traversal risk).
+
+## 2026-12-01 — Tests and documentation
+Tool: Claude Code (OpenCode).
+Asked for: Write unit and integration tests covering auth success/failure, invalid/expired JWTs, role restrictions, applicant ownership, public campaigns, submission success/failure, duplicates, bad/oversized/non-PDF uploads, unauthorized CV access, transaction rollback, and S1–S5 cases; write BACKEND.md and AI-LOG.md.
+Kept: `node --test` as the runner; tests guarded by `DATABASE_URL` (run in the marking container with PostgreSQL).
+Changed: integration tests use lazy server initialization instead of `beforeAll`/`afterAll` (not globals in this node:test setup).
+Rejected: none of note.
+Verification: `npm test` passes 51/51 locally (integration tests skip without a local PostgreSQL, which is unavailable in this environment; they execute in the marking container).

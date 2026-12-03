@@ -109,3 +109,21 @@ export async function apiRequest(path, options = {}) {
 
   return payload;
 }
+
+/** Fetch a protected binary resource such as an application CV. */
+export async function apiBlobRequest(path) {
+  const token = tokenProvider();
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new ApiError('Không thể kết nối tới máy chủ.', { code: 'NETWORK_ERROR' });
+  }
+  if (!response.ok) {
+    if (response.status === 401 && unauthorizedHandler) unauthorizedHandler();
+    throw new ApiError(`Không thể tải CV (mã ${response.status}).`, { status: response.status });
+  }
+  return response.blob();
+}

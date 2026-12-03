@@ -1,0 +1,5 @@
+export const ROLES = Object.freeze({
+  APPLICANT: 'APPLICANT',
+  EXECUTIVE: 'EXECUTIVE',
+  INTERVIEWER: 'INTERVIEWER',
+});

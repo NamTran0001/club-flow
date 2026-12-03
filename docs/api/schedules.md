@@ -181,12 +181,12 @@ Content-Type: application/json
           "id": "room_a",
           "name": "Phòng A"
         },
-        "startTime": "2026-11-05T09:00:00+07:00",
-        "endTime": "2026-11-05T09:20:00+07:00",
-        "status": "CONFLICT",
+        "startTime": "2026-11-05T09:40:00+07:00",
+        "endTime": "2026-11-05T10:00:00+07:00",
+        "status": "PROPOSED",
         "reason": null,
-        "conflictWith": ["interview_002"],
-        "conflictReason": "Applicant Nguyễn Minh Anh also has interview_002 at the same time."
+        "conflictWith": [],
+        "conflictReason": null
       },
       {
         "id": "interview_002",
@@ -205,10 +205,10 @@ Content-Type: application/json
         },
         "startTime": "2026-11-05T09:00:00+07:00",
         "endTime": "2026-11-05T09:20:00+07:00",
-        "status": "CONFLICT",
+        "status": "PROPOSED",
         "reason": null,
-        "conflictWith": ["interview_001"],
-        "conflictReason": "Applicant Nguyễn Minh Anh also has interview_001 at the same time."
+        "conflictWith": [],
+        "conflictReason": null
       },
       {
         "id": "interview_003",
@@ -266,37 +266,15 @@ Content-Type: application/json
         "startTime": null,
         "endTime": null,
         "status": "UNASSIGNED",
-        "reason": "No common availability: the applicant is available 09:00–09:20, while the qualified interviewer Ngô Ngọc Yến is available 10:00–10:20.",
-        "conflictWith": [],
-        "conflictReason": null
-      },
-      {
-        "id": "interview_006",
-        "applicationId": "application_006",
-        "applicationCode": "A06",
-        "applicantName": "Vũ Hoàng Long",
-        "positionId": "position_003",
-        "positionName": "Technical Member",
-        "interviewer": {
-          "id": "u-int-tech",
-          "fullName": "Ngô Ngọc Yến"
-        },
-        "room": {
-          "id": "room_c",
-          "name": "Phòng C"
-        },
-        "startTime": "2026-11-05T10:20:00+07:00",
-        "endTime": "2026-11-05T10:40:00+07:00",
-        "status": "PROPOSED",
-        "reason": null,
+        "reason": "No common availability: the applicant is free 09:00–09:20 while Ngô Ngọc Yến is free 10:00–10:20.",
         "conflictWith": [],
         "conflictReason": null
       }
     ],
     "summary": {
-      "total": 6,
-      "proposed": 3,
-      "conflict": 2,
+      "total": 5,
+      "proposed": 4,
+      "conflict": 0,
       "unassigned": 1,
       "confirmed": 0,
       "completed": 0
@@ -305,12 +283,22 @@ Content-Type: application/json
 }
 ```
 
-The example contains six shortlisted applications, matching the
-`campaign_001` statistics in `applications.md`.
+For this sample, the mock schedule is fixed at five entries for
+`application_001` through `application_005`, matching the five
+SHORTLISTED applications in `applications.md`. All schedule examples and
+summary counts below use those five entries.
 
-The two conflict entries overlap because they belong to the same Applicant
-and occupy the same interval. The other entries do not overlap their
-respective applicants, interviewers or rooms.
+The mock enforces Applicant availability for edits and manual assignment.
+In particular, the seeded `application_005` availability is 09:00–09:20 while
+its qualified interviewer is available only 10:00–10:20; those parties have no
+common slot in the present sample data. The manual-assignment example below
+therefore fails with `NO_AVAILABLE_SLOT`. The team must confirm new common
+availability with the Applicant and interviewer before assigning A05 or
+confirming this schedule.
+
+The conflict between `interview_001` and `interview_002` has been resolved by
+moving `interview_001` to 09:40–10:00 (within A01's availability slot_003).
+All remaining entries do not overlap their respective applicants, interviewers or rooms.
 
 ### Errors
 
@@ -377,9 +365,9 @@ Content-Type: application/json
     "slotDuration": 20,
     "status": "DRAFT",
     "summary": {
-      "total": 6,
-      "proposed": 3,
-      "conflict": 2,
+      "total": 5,
+      "proposed": 4,
+      "conflict": 0,
       "unassigned": 1,
       "confirmed": 0,
       "completed": 0
@@ -431,6 +419,9 @@ stale conflict information on either entry.
 
 ### Example
 
+`application_003` selected only 09:20–09:40. Moving its interview to
+10:00–10:20 is refused; the original entry remains unchanged.
+
 ```http
 PATCH /api/campaigns/campaign_001/schedule/entries/interview_003
 Authorization: Bearer {{token:exec}}
@@ -443,33 +434,14 @@ Content-Type: application/json
 ```
 
 ```http
-HTTP/1.1 200 OK
+HTTP/1.1 409 Conflict
 Content-Type: application/json
 
 {
-  "success": true,
-  "message": "Schedule entry updated",
-  "data": {
-    "id": "interview_003",
-    "applicationId": "application_003",
-    "applicationCode": "A03",
-    "applicantName": "Lê Thu Hà",
-    "positionId": "position_002",
-    "positionName": "Communications Officer",
-    "interviewer": {
-      "id": "u-int-comms",
-      "fullName": "Trần Thanh Tùng"
-    },
-    "room": {
-      "id": "room_b",
-      "name": "Phòng B"
-    },
-    "startTime": "2026-11-05T10:00:00+07:00",
-    "endTime": "2026-11-05T10:20:00+07:00",
-    "status": "PROPOSED",
-    "reason": null,
-    "conflictWith": [],
-    "conflictReason": null
+  "success": false,
+  "message": "The applicant is not available at this time",
+  "error": {
+    "code": "NO_AVAILABLE_SLOT"
   }
 }
 ```
@@ -483,6 +455,7 @@ Content-Type: application/json
 | `403` | `FORBIDDEN` | The caller is not an Executive. |
 | `404` | `CAMPAIGN_NOT_FOUND` | The campaign does not exist. |
 | `404` | `ENTRY_NOT_FOUND` | No schedule entry has that ID. |
+| `409` | `NO_AVAILABLE_SLOT` | The Applicant or interviewer is unavailable for the proposed interval. |
 | `409` | `SCHEDULE_CONFLICT` | The change would overlap the applicant, interviewer or room. |
 | `409` | `SCHEDULE_ALREADY_CONFIRMED` | The campaign schedule is confirmed and assignment details are read-only. |
 
@@ -566,8 +539,8 @@ Content-Type: application/json
       }
     ],
     "summary": {
-      "total": 6,
-      "proposed": 5,
+      "total": 5,
+      "proposed": 4,
       "conflict": 0,
       "unassigned": 1,
       "confirmed": 0,
@@ -613,6 +586,9 @@ ID is preserved.
 
 ### Example
 
+A05 selected 09:00–09:20, but the only qualified interviewer selected
+10:00–10:20. The request is rejected; `interview_005` remains `UNASSIGNED`.
+
 ```http
 POST /api/campaigns/campaign_001/schedule/entries
 Authorization: Bearer {{token:exec}}
@@ -628,33 +604,14 @@ Content-Type: application/json
 ```
 
 ```http
-HTTP/1.1 200 OK
+HTTP/1.1 409 Conflict
 Content-Type: application/json
 
 {
-  "success": true,
-  "message": "Unassigned entry updated",
-  "data": {
-    "id": "interview_005",
-    "applicationId": "application_005",
-    "applicationCode": "A05",
-    "applicantName": "Đỗ Đức Thắng",
-    "positionId": "position_003",
-    "positionName": "Technical Member",
-    "interviewer": {
-      "id": "u-int-tech",
-      "fullName": "Ngô Ngọc Yến"
-    },
-    "room": {
-      "id": "room_c",
-      "name": "Phòng C"
-    },
-    "startTime": "2026-11-05T10:00:00+07:00",
-    "endTime": "2026-11-05T10:20:00+07:00",
-    "status": "PROPOSED",
-    "reason": null,
-    "conflictWith": [],
-    "conflictReason": null
+  "success": false,
+  "message": "Applicant and interviewer must both be available",
+  "error": {
+    "code": "NO_AVAILABLE_SLOT"
   }
 }
 ```
@@ -671,6 +628,7 @@ Content-Type: application/json
 | `409` | `APPLICATION_NOT_SHORTLISTED` | The application is not shortlisted. |
 | `409` | `APPLICATION_ALREADY_SCHEDULED` | The application already has a non-UNASSIGNED interview entry. |
 | `409` | `INTERVIEWER_NOT_QUALIFIED` | The interviewer is not assigned to the position. |
+| `409` | `NO_AVAILABLE_SLOT` | The Applicant and interviewer do not share the proposed interval. |
 | `409` | `SCHEDULE_CONFLICT` | The proposed slot overlaps the applicant, interviewer or room. |
 | `409` | `SCHEDULE_ALREADY_CONFIRMED` | The campaign schedule is confirmed. |
 
@@ -773,33 +731,24 @@ modify the confirmed date, time, interviewer or room.
 
 ### Example
 
+The current draft still contains an `UNASSIGNED` entry for A05 and has not
+been confirmed. Completion is rejected until the availability issue is
+resolved and the schedule is confirmed.
+
 ```http
 POST /api/campaigns/campaign_001/schedule/entries/interview_001/complete
 Authorization: Bearer {{token:int-content}}
 ```
 
 ```http
-HTTP/1.1 200 OK
+HTTP/1.1 409 Conflict
 Content-Type: application/json
 
 {
-  "success": true,
-  "message": "Interview marked as completed",
-  "data": {
-    "id": "interview_001",
-    "applicationId": "application_001",
-    "applicationCode": "A01",
-    "status": "COMPLETED",
-    "startTime": "2026-11-05T09:00:00+07:00",
-    "endTime": "2026-11-05T09:20:00+07:00",
-    "interviewer": {
-      "id": "u-int-content",
-      "fullName": "Phan Minh Đức"
-    },
-    "room": {
-      "id": "room_a",
-      "name": "Phòng A"
-    }
+  "success": false,
+  "message": "Schedule is not confirmed",
+  "error": {
+    "code": "SCHEDULE_NOT_CONFIRMED"
   }
 }
 ```
@@ -867,24 +816,25 @@ assessments or final recruitment decisions.
 ### Shared data consistency
 
 - `interview_001` belongs to `application_001` (`A01`) and is assigned to
-  `u-int-content`.
+  `u-int-content` at 09:40–10:00 in `room_a`.
 - `interview_002` belongs to `application_002` (`A02`) and is assigned to
-  `u-int-comms`.
+  `u-int-comms` at 09:00–09:20 in `room_c`.
 - `interview_003` belongs to `application_003` (`A03`) and is assigned to
-  `u-int-comms`.
+  `u-int-comms` at 09:20–09:40 in `room_b`.
 - `interview_004` belongs to `application_004` (`A04`) and is assigned to
-  `u-int-content`.
-- `interview_005` belongs to `application_005` (`A05`) and is initially
-  unassigned.
-- `interview_006` belongs to `application_006` (`A06`) and is assigned to
-  `u-int-tech`.
-- The six entries correspond to the six shortlisted applications in
-  `campaign_001`.
+  `u-int-content` at 09:20–09:40 in `room_a`.
+- `interview_005` belongs to `application_005` (`A05`) and is unassigned
+  (no common availability between the applicant and its qualified interviewer).
+- The five seeded entries correspond to the five SHORTLISTED applications
+  `application_001` through `application_005`. `application_006` (Võ Mai Linh)
+  remains `PENDING` and is not part of the schedule.
 
 ## 13. Changes
 
 | Date | Change | Why |
 |---|---|---|
+| 2026-11-29 | Corrected sample schedule to five shortlisted applications: resolved the A01/A02 conflict by moving interview_001 to 09:40–10:00; updated summary to proposed 4, conflict 0, unassigned 1 (A05 blocked by availability). Removed the TV1 six-shortlisted inconsistency note. | Align schedules.md with the agreed five SHORTLISTED applications and the corrected schedule.json seed. |
+| 2026-11-29 | Set all sample schedule counts to the five-entry TV2 mock seed and identified the separate TV1 six-shortlisted example as inconsistent with that seed. | Keep the TV3 examples grounded in the agreed five interview entries. |
 | 2026-11-25 | Added the schedule resource, rooms, conflict details, manual assignment and export. | Cover C4, C8 and C9 with Proposed/Unassigned/Conflict data. |
 | 2026-11-25 | Added the sixth shortlisted application entry and aligned sample IDs with other API contracts. | Ensure consistent campaign statistics and shared data. |
 | 2026-11-25 | Standardized entry routes under `/api/campaigns/{campaignId}/schedule/entries`. | Keep route naming consistent. |

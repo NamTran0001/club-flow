@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getApplicationResult, getMyApplications } from '../api/applications.js';
 import { AppLayout } from '../components/AppLayout.jsx';
+import { ApplicantNotifications } from '../components/ApplicantNotifications.jsx';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import {
   APPLICATION_STATUS_LABEL,
@@ -223,6 +224,8 @@ export function MyApplicationsPage() {
         <h1>Hồ sơ của tôi</h1>
         <p>Xem trạng thái từng hồ sơ, lịch phỏng vấn đã xác nhận và kết quả đã được công bố.</p>
       </section>
+
+      <ApplicantNotifications />
 
       <div className="application-list-toolbar">
         <p className="muted" aria-live="polite">
