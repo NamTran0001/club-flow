@@ -44,14 +44,22 @@ export function mapCampaignRow(row, positions) {
 export async function getPublicCampaigns({ viewerRole, status, page, limit }) {
   const publicOnly = viewerRole !== 'EXECUTIVE';
   const { items, totalItems } = await listCampaigns({
-    status: publicOnly && status && !['OPEN', 'CONFIRMED'].includes(status) ? undefined : status,
+    status,
     page,
     limit,
     publicOnly,
   });
 
+  // Attach each campaign's positions so the public list shape includes them.
+  const itemsWithPositions = await Promise.all(
+    items.map(async (c) => {
+      const positions = await findPositionsByCampaign(c.id);
+      return mapCampaignRow(c, positions);
+    }),
+  );
+
   return {
-    items: items.map((c) => mapCampaignRow(c)),
+    items: itemsWithPositions,
     pagination: {
       page,
       limit,

@@ -10,7 +10,7 @@ import {
   insertApplication,
   listMyApplications as repoListMyApplications,
 } from '../repositories/application.repository.js';
-import { findCampaignById } from '../repositories/campaign.repository.js';
+import { findCampaignById, findPositionsByCampaign } from '../repositories/campaign.repository.js';
 import { findUserById } from '../repositories/user.repository.js';
 import { getPool } from '../config/database.js';
 import fs from 'node:fs';
@@ -262,10 +262,8 @@ export async function submitApplication(applicantUser, fields, cvFile) {
     const error = new Error('You have already applied for this position. Open the existing application.');
     error.status = 409;
     error.code = 'APPLICATION_ALREADY_EXISTS';
-    error.details = {
-      existingApplicationId: existing.id,
-      existingApplicationCode: applicationCode(existing.id),
-    };
+    error.existingApplicationId = existing.id;
+    error.existingApplicationCode = applicationCode(existing.id);
     throw error;
   }
 
@@ -318,9 +316,10 @@ export async function submitApplication(applicantUser, fields, cvFile) {
       const dup = new Error('You have already applied for this position. Open the existing application.');
       dup.status = 409;
       dup.code = 'APPLICATION_ALREADY_EXISTS';
-      dup.details = existing
-        ? { existingApplicationId: existing.id, existingApplicationCode: applicationCode(existing.id) }
-        : {};
+      if (existing) {
+        dup.existingApplicationId = existing.id;
+        dup.existingApplicationCode = applicationCode(existing.id);
+      }
       throw dup;
     }
     throw error;

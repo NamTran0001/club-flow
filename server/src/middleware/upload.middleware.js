@@ -16,10 +16,11 @@ export const upload = multer({
     files: 1,
   },
   fileFilter: (req, file, cb) => {
-    // First line of defence: only allow PDF-declared uploads. The definitive
-    // PDF check (magic bytes) happens in the application service.
-    const isPdf = file.mimetype === 'application/pdf' || /\.pdf$/i.test(file.originalname || '');
-    cb(null, isPdf);
+    // Accept every file here. The definitive PDF check (magic bytes, %PDF-)
+    // happens in the application service, so a non-PDF upload answers
+    // INVALID_CV_FORMAT as the contract requires, rather than being rejected
+    // early by the declared MIME type or extension.
+    cb(null, true);
   },
 });
 

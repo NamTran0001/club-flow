@@ -29,9 +29,20 @@ export function errorMiddleware(err, req, res, next) {
     console.error(`[${requestId}] Unhandled error:`, err);
   }
 
+  // Build the error body. `code` is always present. `details` (a field map)
+  // stays nested for validation errors. Contextual fields such as
+  // existingApplicationId/existingApplicationCode are promoted to the top level
+  // of `error` so they match the contract (docs/api/applications.md duplicate example).
+  const reserved = new Set(['name', 'message', 'stack', 'status', 'code', 'details']);
+  const errorBody = { code };
+  if (err.details !== undefined) errorBody.details = err.details;
+  for (const [key, value] of Object.entries(err)) {
+    if (!reserved.has(key) && value !== undefined) errorBody[key] = value;
+  }
+
   res.status(status).type('application/json').json({
     success: false,
     message,
-    error: { code },
+    error: errorBody,
   });
 }
