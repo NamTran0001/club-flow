@@ -496,3 +496,53 @@ export async function confirmCampaignSchedule(campaignId, validate) {
     client.release();
   }
 }
+
+export async function completeInterviewEntry(
+  campaignId,
+  entryId,
+  validate
+) {
+  const client = await getPool().connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows: campaigns } = await client.query(
+      'SELECT id, status FROM campaigns WHERE id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    const { rows: schedules } = await client.query(
+      'SELECT status FROM schedules WHERE campaign_id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    const { rows: entries } = await client.query(
+      `SELECT id, status, interviewer_id, end_time
+       FROM interviews
+       WHERE campaign_id = $1 AND id = $2
+       FOR UPDATE`,
+      [campaignId, entryId]
+    );
+
+    validate({
+      campaign: campaigns[0] ?? null,
+      schedule: schedules[0] ?? null,
+      entry: entries[0] ?? null,
+    });
+
+    await client.query(
+      `UPDATE interviews
+       SET status = 'COMPLETED'
+       WHERE campaign_id = $1 AND id = $2`,
+      [campaignId, entryId]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

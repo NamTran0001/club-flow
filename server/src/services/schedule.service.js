@@ -6,6 +6,7 @@ import {
   updateDraftScheduleEntry,
   saveDraftSchedule,
   confirmCampaignSchedule,
+  completeInterviewEntry,
 } from '../repositories/schedule.repository.js';
 
 function httpError(status, code, message) {
@@ -955,4 +956,72 @@ export async function resolveScheduleConflict(campaignId, entryId) {
     'NO_AVAILABLE_SLOT',
     'No conflict-free slot is available for this entry'
   );
+}
+export async function markInterviewCompleted(campaignId, entryId, user) {
+  await completeInterviewEntry(
+    campaignId,
+    entryId,
+    ({ campaign, schedule, entry }) => {
+      if (!campaign) {
+        throw httpError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+      }
+
+      if (!entry) {
+        throw httpError(404, 'ENTRY_NOT_FOUND', 'Interview entry not found');
+      }
+
+      const allowed =
+        user.role === 'EXECUTIVE' ||
+        (
+          user.role === 'INTERVIEWER' &&
+          user.id === entry.interviewer_id
+        );
+
+      if (!allowed) {
+        throw httpError(
+          403,
+          'FORBIDDEN',
+          'You are not assigned to this interview'
+        );
+      }
+
+      if (
+        schedule?.status !== 'CONFIRMED' ||
+        !['CONFIRMED', 'COMPLETED'].includes(campaign.status)
+      ) {
+        throw httpError(
+          409,
+          'SCHEDULE_NOT_CONFIRMED',
+          'Schedule is not confirmed'
+        );
+      }
+
+      if (entry.status === 'COMPLETED') {
+        throw httpError(
+          409,
+          'INTERVIEW_ALREADY_COMPLETED',
+          'Interview is already completed'
+        );
+      }
+
+      if (entry.status !== 'CONFIRMED') {
+        throw httpError(
+          409,
+          'SCHEDULE_NOT_CONFIRMED',
+          'Interview is not confirmed'
+        );
+      }
+
+      if (Date.now() < entry.end_time.getTime()) {
+        throw httpError(
+          409,
+          'INTERVIEW_NOT_STARTED',
+          'Interview has not reached its scheduled end time'
+        );
+      }
+    }
+  );
+
+  const schedule = await getSchedule(campaignId);
+  return schedule.entries.find((entry) => entry.id === entryId);
 }
