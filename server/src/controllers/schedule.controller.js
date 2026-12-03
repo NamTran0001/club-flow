@@ -2,6 +2,7 @@ import {
   getSchedule,
   generateSchedule,
   editScheduleEntry,
+  assignScheduleEntry,
 } from '../services/schedule.service.js';
 
 export async function readSchedule(req, res, next) {
@@ -41,6 +42,22 @@ export async function patchScheduleEntry(req, res, next) {
     return res.status(200).json({
       success: true,
       message: 'Schedule entry updated',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+export async function createScheduleEntry(req, res, next) {
+  try {
+    const data = await assignScheduleEntry(
+      req.params.campaignId,
+      req.body
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Interview entry assigned',
       data,
     });
   } catch (error) {

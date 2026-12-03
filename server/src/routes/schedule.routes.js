@@ -6,6 +6,7 @@ import {
   readSchedule,
   generateScheduleDraft,
   patchScheduleEntry,
+  createScheduleEntry,
 } from '../controllers/schedule.controller.js';
 
 const router = Router();
@@ -29,6 +30,13 @@ router.patch(
   authenticateToken,
   authorizeRoles(ROLES.EXECUTIVE),
   patchScheduleEntry
+);
+
+router.post(
+  '/:campaignId/schedule/entries',
+  authenticateToken,
+  authorizeRoles(ROLES.EXECUTIVE),
+  createScheduleEntry
 );
 
 export default router;

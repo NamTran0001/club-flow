@@ -166,15 +166,15 @@ export async function replaceDraftSchedule(campaignId, settings, buildEntries) {
 export async function updateDraftScheduleEntry(
   campaignId,
   entryId,
-  validateAndBuild
+  validateAndBuild,
+  applicationId = null
 ) {
   const client = await getPool().connect();
 
   try {
     await client.query('BEGIN');
 
-    // Cùng thứ tự khóa với replaceDraftSchedule: campaign rồi schedule.
-    // Nhờ vậy hai yêu cầu sửa/tạo lịch không ghi đè lẫn nhau.
+    // Lock in the same order as schedule generation.
     const { rows: campaigns } = await client.query(
       'SELECT id, status FROM campaigns WHERE id = $1 FOR UPDATE',
       [campaignId]
@@ -192,14 +192,28 @@ export async function updateDraftScheduleEntry(
       [campaignId]
     );
 
+    const { rows: applications } = applicationId
+      ? await client.query(
+          `SELECT id, campaign_id, status, applicant_id,
+                  position_id, availability_slot_ids
+           FROM applications
+           WHERE id = $1`,
+          [applicationId]
+        )
+      : { rows: [] };
+
     const { rows: entries } = await client.query(
       `SELECT i.id, i.application_id, i.interviewer_id, i.room_id,
               i.start_time, i.end_time, i.status,
               a.applicant_id, a.position_id, a.availability_slot_ids
-       FROM interviews i
-       JOIN applications a ON a.id = i.application_id
-       WHERE i.campaign_id = $1 AND i.id = $2`,
-      [campaignId, entryId]
+       FROM interviews AS i
+       JOIN applications AS a ON a.id = i.application_id
+       WHERE i.campaign_id = $1
+         AND (
+           ($2::text IS NOT NULL AND i.id = $2)
+           OR ($3::text IS NOT NULL AND i.application_id = $3)
+         )`,
+      [campaignId, entryId, applicationId]
     );
 
     const { rows: slots } = await client.query(
@@ -211,8 +225,8 @@ export async function updateDraftScheduleEntry(
 
     const { rows: assignments } = await client.query(
       `SELECT ip.interviewer_id, ip.position_id
-       FROM interviewer_positions ip
-       JOIN users u ON u.id = ip.interviewer_id
+       FROM interviewer_positions AS ip
+       JOIN users AS u ON u.id = ip.interviewer_id
        WHERE ip.campaign_id = $1
          AND u.role = 'INTERVIEWER'
          AND u.is_active = TRUE`,
@@ -230,20 +244,23 @@ export async function updateDraftScheduleEntry(
       'SELECT id FROM rooms',
     );
 
+    const currentEntryId = entries[0]?.id ?? entryId;
     const { rows: otherEntries } = await client.query(
       `SELECT i.id, i.interviewer_id, i.room_id,
               i.start_time, i.end_time, a.applicant_id
-       FROM interviews i
-       JOIN applications a ON a.id = i.application_id
-       WHERE i.campaign_id = $1 AND i.id <> $2`,
-      [campaignId, entryId]
+       FROM interviews AS i
+       JOIN applications AS a ON a.id = i.application_id
+       WHERE i.campaign_id = $1
+         AND ($2::text IS NULL OR i.id <> $2)`,
+      [campaignId, currentEntryId]
     );
 
-    // Service kiểm tra toàn bộ điều kiện trước khi repository ghi dữ liệu.
+    // Validation must finish before the first write to interviews.
     const proposed = validateAndBuild({
       campaign: campaigns[0] ?? null,
       schedule: schedules[0] ?? null,
       entry: entries[0] ?? null,
+      application: applications[0] ?? null,
       slots,
       assignments,
       availability,
@@ -251,27 +268,46 @@ export async function updateDraftScheduleEntry(
       otherEntries,
     });
 
-    await client.query(
-      `UPDATE interviews
-       SET interviewer_id = $3,
-           room_id = $4,
-           start_time = $5,
-           end_time = $6,
-           status = 'PROPOSED',
-           reason = NULL
-       WHERE campaign_id = $1 AND id = $2`,
-      [
-        campaignId,
-        entryId,
-        proposed.interviewerId,
-        proposed.roomId,
-        proposed.startTime,
-        proposed.endTime,
-      ]
-    );
+    if (entries[0]) {
+      await client.query(
+        `UPDATE interviews
+         SET interviewer_id = $3,
+             room_id = $4,
+             start_time = $5,
+             end_time = $6,
+             status = 'PROPOSED',
+             reason = NULL
+         WHERE campaign_id = $1 AND id = $2`,
+        [
+          campaignId,
+          entries[0].id,
+          proposed.interviewerId,
+          proposed.roomId,
+          proposed.startTime,
+          proposed.endTime,
+        ]
+      );
+    } else {
+      const newId = `interview_${applicationId.replace(/^application_/, '')}`;
 
-    // Nếu lịch nháp đã có CONFLICT từ trước, tính lại trạng thái các
-    // buổi liên quan sau khi sửa để không giữ trạng thái xung đột cũ.
+      await client.query(
+        `INSERT INTO interviews
+         (id, campaign_id, application_id, interviewer_id,
+          room_id, start_time, end_time, status, reason)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'PROPOSED', NULL)`,
+        [
+          newId,
+          campaignId,
+          applicationId,
+          proposed.interviewerId,
+          proposed.roomId,
+          proposed.startTime,
+          proposed.endTime,
+        ]
+      );
+    }
+
+    // Recalculate conflict statuses for all draft entries after the change.
     await client.query(
       `UPDATE interviews AS current
        SET status = CASE

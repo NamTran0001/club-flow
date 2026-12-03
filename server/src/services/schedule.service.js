@@ -323,7 +323,12 @@ export async function generateSchedule(campaignId, body) {
   };
 }
 
-export async function editScheduleEntry(campaignId, entryId, body) {
+export async function editScheduleEntry(
+  campaignId,
+  entryId,
+  body,
+  applicationId = null
+) {
   if (
     !body ||
     typeof body !== 'object' ||
@@ -351,6 +356,7 @@ export async function editScheduleEntry(campaignId, entryId, body) {
       campaign,
       schedule,
       entry,
+      application,
       slots,
       assignments,
       availability,
@@ -365,10 +371,6 @@ export async function editScheduleEntry(campaignId, entryId, body) {
         throw httpError(404, 'SCHEDULE_NOT_FOUND', 'Schedule not found');
       }
 
-      if (!entry) {
-        throw httpError(404, 'ENTRY_NOT_FOUND', 'Interview entry not found');
-      }
-
       if (
         schedule.status === 'CONFIRMED' ||
         ['CONFIRMED', 'COMPLETED'].includes(campaign.status)
@@ -380,11 +382,50 @@ export async function editScheduleEntry(campaignId, entryId, body) {
         );
       }
 
-      const interviewerId = body.interviewerId ?? entry.interviewer_id;
-      const roomId = body.roomId ?? entry.room_id;
-      const startValue = body.startTime ?? entry.start_time;
-      const endValue = body.endTime ?? entry.end_time;
+      if (applicationId) {
+        if (!application || application.campaign_id !== campaignId) {
+          throw httpError(
+            404,
+            'APPLICATION_NOT_FOUND',
+            'Application not found'
+          );
+        }
 
+        if (application.status !== 'SHORTLISTED') {
+          throw httpError(
+            409,
+            'APPLICATION_NOT_SHORTLISTED',
+            'Application is not shortlisted'
+          );
+        }
+
+        if (entry && entry.status !== 'UNASSIGNED') {
+          throw httpError(
+            409,
+            'APPLICATION_ALREADY_SCHEDULED',
+            'Application already has an assigned interview'
+          );
+        }
+      } else if (!entry) {
+        throw httpError(404, 'ENTRY_NOT_FOUND', 'Interview entry not found');
+      }
+
+      // Khi application chưa có entry, dùng dữ liệu application để
+      // kiểm tra trước khi repository tạo entry mới.
+      const workingEntry = entry ?? {
+        interviewer_id: null,
+        room_id: null,
+        start_time: null,
+        end_time: null,
+        applicant_id: application.applicant_id,
+        position_id: application.position_id,
+        availability_slot_ids: application.availability_slot_ids,
+      };
+
+      const interviewerId = body.interviewerId ?? workingEntry.interviewer_id;
+      const roomId = body.roomId ?? workingEntry.room_id;
+      const startValue = body.startTime ?? workingEntry.start_time;
+      const endValue = body.endTime ?? workingEntry.end_time;
       // Không cho phép dùng null để xóa một phần của buổi đã xếp.
       for (const field of Object.keys(body)) {
         if (body[field] === null || body[field] === '') {
@@ -452,8 +493,8 @@ export async function editScheduleEntry(campaignId, entryId, body) {
         throw invalid('Interview must remain within the schedule window');
       }
 
-      const selectedIds = Array.isArray(entry.availability_slot_ids)
-        ? entry.availability_slot_ids
+      const selectedIds = Array.isArray(workingEntry.availability_slot_ids)
+        ? workingEntry.availability_slot_ids
         : [];
 
       const applicantAvailable = slots.some(
@@ -474,11 +515,17 @@ export async function editScheduleEntry(campaignId, entryId, body) {
       const qualified = assignments.some(
         (assignment) =>
           assignment.interviewer_id === interviewerId &&
-          assignment.position_id === entry.position_id
+          assignment.position_id === workingEntry.position_id
       );
 
       if (!qualified) {
-        throw invalid('Interviewer is not assigned to this position');
+        throw applicationId
+          ? httpError(
+              409,
+              'INTERVIEWER_NOT_QUALIFIED',
+              'Interviewer is not assigned to this position'
+            )
+          : invalid('Interviewer is not assigned to this position');
       }
 
       const interviewerAvailable = availability.some(
@@ -507,7 +554,7 @@ export async function editScheduleEntry(campaignId, entryId, body) {
           startMs < other.end_time.getTime() &&
           other.start_time.getTime() < endMs &&
           (
-            other.applicant_id === entry.applicant_id ||
+            other.applicant_id === workingEntry.applicant_id ||
             other.interviewer_id === interviewerId ||
             other.room_id === roomId
           )
@@ -527,10 +574,55 @@ export async function editScheduleEntry(campaignId, entryId, body) {
         startTime: new Date(startMs).toISOString(),
         endTime: new Date(endMs).toISOString(),
       };
-    }
+    },
+    applicationId
   );
 
   // Đọc lại sau khi transaction hoàn tất để summary và conflictWith
   // phản ánh dữ liệu mới nhất.
   return getSchedule(campaignId);
+}
+
+export async function assignScheduleEntry(campaignId, body) {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    typeof body.applicationId !== 'string' ||
+    !body.applicationId.trim() ||
+    typeof body.startTime !== 'string' ||
+    typeof body.endTime !== 'string' ||
+    typeof body.interviewerId !== 'string' ||
+    !body.interviewerId.trim() ||
+    typeof body.roomId !== 'string' ||
+    !body.roomId.trim()
+  ) {
+    throw invalid(
+      'applicationId, startTime, endTime, interviewerId and roomId are required'
+    );
+  }
+
+  const allowed = new Set([
+    'applicationId',
+    'startTime',
+    'endTime',
+    'interviewerId',
+    'roomId',
+  ]);
+
+  if (Object.keys(body).some((key) => !allowed.has(key))) {
+    throw invalid('Unknown assignment field');
+  }
+
+  return editScheduleEntry(
+    campaignId,
+    null,
+    {
+      startTime: body.startTime,
+      endTime: body.endTime,
+      interviewerId: body.interviewerId,
+      roomId: body.roomId,
+    },
+    body.applicationId
+  );
 }
