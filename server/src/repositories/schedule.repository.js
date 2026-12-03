@@ -162,3 +162,149 @@ export async function replaceDraftSchedule(campaignId, settings, buildEntries) {
     client.release();
   }
 }
+
+export async function updateDraftScheduleEntry(
+  campaignId,
+  entryId,
+  validateAndBuild
+) {
+  const client = await getPool().connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Cùng thứ tự khóa với replaceDraftSchedule: campaign rồi schedule.
+    // Nhờ vậy hai yêu cầu sửa/tạo lịch không ghi đè lẫn nhau.
+    const { rows: campaigns } = await client.query(
+      'SELECT id, status FROM campaigns WHERE id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    const { rows: schedules } = await client.query(
+      `SELECT campaign_id,
+              TO_CHAR(interview_date, 'YYYY-MM-DD') AS date,
+              TO_CHAR(start_time, 'HH24:MI') AS window_start,
+              TO_CHAR(end_time, 'HH24:MI') AS window_end,
+              slot_duration, status
+       FROM schedules
+       WHERE campaign_id = $1
+       FOR UPDATE`,
+      [campaignId]
+    );
+
+    const { rows: entries } = await client.query(
+      `SELECT i.id, i.application_id, i.interviewer_id, i.room_id,
+              i.start_time, i.end_time, i.status,
+              a.applicant_id, a.position_id, a.availability_slot_ids
+       FROM interviews i
+       JOIN applications a ON a.id = i.application_id
+       WHERE i.campaign_id = $1 AND i.id = $2`,
+      [campaignId, entryId]
+    );
+
+    const { rows: slots } = await client.query(
+      `SELECT id, start_time, end_time
+       FROM slots
+       WHERE campaign_id = $1`,
+      [campaignId]
+    );
+
+    const { rows: assignments } = await client.query(
+      `SELECT ip.interviewer_id, ip.position_id
+       FROM interviewer_positions ip
+       JOIN users u ON u.id = ip.interviewer_id
+       WHERE ip.campaign_id = $1
+         AND u.role = 'INTERVIEWER'
+         AND u.is_active = TRUE`,
+      [campaignId]
+    );
+
+    const { rows: availability } = await client.query(
+      `SELECT interviewer_id, start_time, end_time
+       FROM interviewer_availability
+       WHERE campaign_id = $1 AND is_available = TRUE`,
+      [campaignId]
+    );
+
+    const { rows: rooms } = await client.query(
+      'SELECT id FROM rooms',
+    );
+
+    const { rows: otherEntries } = await client.query(
+      `SELECT i.id, i.interviewer_id, i.room_id,
+              i.start_time, i.end_time, a.applicant_id
+       FROM interviews i
+       JOIN applications a ON a.id = i.application_id
+       WHERE i.campaign_id = $1 AND i.id <> $2`,
+      [campaignId, entryId]
+    );
+
+    // Service kiểm tra toàn bộ điều kiện trước khi repository ghi dữ liệu.
+    const proposed = validateAndBuild({
+      campaign: campaigns[0] ?? null,
+      schedule: schedules[0] ?? null,
+      entry: entries[0] ?? null,
+      slots,
+      assignments,
+      availability,
+      rooms,
+      otherEntries,
+    });
+
+    await client.query(
+      `UPDATE interviews
+       SET interviewer_id = $3,
+           room_id = $4,
+           start_time = $5,
+           end_time = $6,
+           status = 'PROPOSED',
+           reason = NULL
+       WHERE campaign_id = $1 AND id = $2`,
+      [
+        campaignId,
+        entryId,
+        proposed.interviewerId,
+        proposed.roomId,
+        proposed.startTime,
+        proposed.endTime,
+      ]
+    );
+
+    // Nếu lịch nháp đã có CONFLICT từ trước, tính lại trạng thái các
+    // buổi liên quan sau khi sửa để không giữ trạng thái xung đột cũ.
+    await client.query(
+      `UPDATE interviews AS current
+       SET status = CASE
+         WHEN EXISTS (
+           SELECT 1
+           FROM interviews AS other
+           JOIN applications AS other_application
+             ON other_application.id = other.application_id
+           JOIN applications AS current_application
+             ON current_application.id = current.application_id
+           WHERE other.campaign_id = current.campaign_id
+             AND other.id <> current.id
+             AND other.start_time < current.end_time
+             AND current.start_time < other.end_time
+             AND (
+               other_application.applicant_id =
+                 current_application.applicant_id
+               OR other.interviewer_id = current.interviewer_id
+               OR other.room_id = current.room_id
+             )
+         ) THEN 'CONFLICT'
+         ELSE 'PROPOSED'
+       END
+       WHERE current.campaign_id = $1
+         AND current.status IN ('PROPOSED', 'CONFLICT')`,
+      [campaignId]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

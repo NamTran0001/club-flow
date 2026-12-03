@@ -3,6 +3,7 @@ import {
   findScheduleByCampaign,
   listScheduleEntryRows,
   replaceDraftSchedule,
+  updateDraftScheduleEntry,
 } from '../repositories/schedule.repository.js';
 
 function httpError(status, code, message) {
@@ -320,4 +321,216 @@ export async function generateSchedule(campaignId, body) {
       completed: 0,
     },
   };
+}
+
+export async function editScheduleEntry(campaignId, entryId, body) {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    Object.keys(body).length === 0
+  ) {
+    throw invalid('Provide at least one assignment field');
+  }
+
+  const allowed = new Set([
+    'startTime',
+    'endTime',
+    'interviewerId',
+    'roomId',
+  ]);
+
+  if (Object.keys(body).some((key) => !allowed.has(key))) {
+    throw invalid('Unknown assignment field');
+  }
+
+  await updateDraftScheduleEntry(
+    campaignId,
+    entryId,
+    ({
+      campaign,
+      schedule,
+      entry,
+      slots,
+      assignments,
+      availability,
+      rooms,
+      otherEntries,
+    }) => {
+      if (!campaign) {
+        throw httpError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+      }
+
+      if (!schedule) {
+        throw httpError(404, 'SCHEDULE_NOT_FOUND', 'Schedule not found');
+      }
+
+      if (!entry) {
+        throw httpError(404, 'ENTRY_NOT_FOUND', 'Interview entry not found');
+      }
+
+      if (
+        schedule.status === 'CONFIRMED' ||
+        ['CONFIRMED', 'COMPLETED'].includes(campaign.status)
+      ) {
+        throw httpError(
+          409,
+          'SCHEDULE_ALREADY_CONFIRMED',
+          'Confirmed schedule cannot be edited'
+        );
+      }
+
+      const interviewerId = body.interviewerId ?? entry.interviewer_id;
+      const roomId = body.roomId ?? entry.room_id;
+      const startValue = body.startTime ?? entry.start_time;
+      const endValue = body.endTime ?? entry.end_time;
+
+      // Không cho phép dùng null để xóa một phần của buổi đã xếp.
+      for (const field of Object.keys(body)) {
+        if (body[field] === null || body[field] === '') {
+          throw invalid(`${field} cannot be empty`);
+        }
+      }
+
+      if (
+        typeof interviewerId !== 'string' ||
+        typeof roomId !== 'string' ||
+        !startValue ||
+        !endValue
+      ) {
+        throw invalid(
+          'An assignment requires startTime, endTime, interviewerId and roomId'
+        );
+      }
+
+      const parseTime = (value, field) => {
+        if (value instanceof Date) {
+          return value.getTime();
+        }
+
+        if (
+          typeof value !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+        ) {
+          throw invalid(`${field} must be an ISO 8601 time with timezone`);
+        }
+
+        const milliseconds = Date.parse(value);
+        if (!Number.isFinite(milliseconds)) {
+          throw invalid(`${field} is not a valid time`);
+        }
+
+        return milliseconds;
+      };
+
+      const startMs = parseTime(startValue, 'startTime');
+      const endMs = parseTime(endValue, 'endTime');
+
+      if (
+        endMs <= startMs ||
+        endMs - startMs !== schedule.slot_duration * 60_000
+      ) {
+        throw invalid('Interview length must match slotDuration');
+      }
+
+      // Lịch mẫu dùng ngày/giờ Việt Nam (+07:00), giống generateSchedule.
+      const dayInVietnam = new Date(startMs + 7 * 60 * 60_000)
+        .toISOString()
+        .slice(0, 10);
+      const windowStart = Date.parse(
+        `${schedule.date}T${schedule.window_start}:00+07:00`
+      );
+      const windowEnd = Date.parse(
+        `${schedule.date}T${schedule.window_end}:00+07:00`
+      );
+
+      if (
+        dayInVietnam !== schedule.date ||
+        startMs < windowStart ||
+        endMs > windowEnd
+      ) {
+        throw invalid('Interview must remain within the schedule window');
+      }
+
+      const selectedIds = Array.isArray(entry.availability_slot_ids)
+        ? entry.availability_slot_ids
+        : [];
+
+      const applicantAvailable = slots.some(
+        (slot) =>
+          selectedIds.includes(slot.id) &&
+          slot.start_time.getTime() <= startMs &&
+          endMs <= slot.end_time.getTime()
+      );
+
+      if (!applicantAvailable) {
+        throw httpError(
+          409,
+          'NO_AVAILABLE_SLOT',
+          'The applicant is not available at this time'
+        );
+      }
+
+      const qualified = assignments.some(
+        (assignment) =>
+          assignment.interviewer_id === interviewerId &&
+          assignment.position_id === entry.position_id
+      );
+
+      if (!qualified) {
+        throw invalid('Interviewer is not assigned to this position');
+      }
+
+      const interviewerAvailable = availability.some(
+        (interval) =>
+          interval.interviewer_id === interviewerId &&
+          interval.start_time.getTime() <= startMs &&
+          endMs <= interval.end_time.getTime()
+      );
+
+      if (!interviewerAvailable) {
+        throw httpError(
+          409,
+          'NO_AVAILABLE_SLOT',
+          'The interviewer is not available at this time'
+        );
+      }
+
+      if (!rooms.some((room) => room.id === roomId)) {
+        throw invalid('Room does not exist');
+      }
+
+      const conflicting = otherEntries.some(
+        (other) =>
+          other.start_time &&
+          other.end_time &&
+          startMs < other.end_time.getTime() &&
+          other.start_time.getTime() < endMs &&
+          (
+            other.applicant_id === entry.applicant_id ||
+            other.interviewer_id === interviewerId ||
+            other.room_id === roomId
+          )
+      );
+
+      if (conflicting) {
+        throw httpError(
+          409,
+          'SCHEDULE_CONFLICT',
+          'The assignment overlaps another interview'
+        );
+      }
+
+      return {
+        interviewerId,
+        roomId,
+        startTime: new Date(startMs).toISOString(),
+        endTime: new Date(endMs).toISOString(),
+      };
+    }
+  );
+
+  // Đọc lại sau khi transaction hoàn tất để summary và conflictWith
+  // phản ánh dữ liệu mới nhất.
+  return getSchedule(campaignId);
 }

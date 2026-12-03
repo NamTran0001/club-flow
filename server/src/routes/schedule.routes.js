@@ -5,6 +5,7 @@ import { ROLES } from '../constants/roles.js';
 import {
   readSchedule,
   generateScheduleDraft,
+  patchScheduleEntry,
 } from '../controllers/schedule.controller.js';
 
 const router = Router();
@@ -21,6 +22,13 @@ router.post(
   authenticateToken,
   authorizeRoles(ROLES.EXECUTIVE),
   generateScheduleDraft
+);
+
+router.patch(
+  '/:campaignId/schedule/entries/:entryId',
+  authenticateToken,
+  authorizeRoles(ROLES.EXECUTIVE),
+  patchScheduleEntry
 );
 
 export default router;
