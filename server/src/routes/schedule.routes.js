@@ -12,6 +12,7 @@ import {
   confirmCampaignScheduleRequest,
   resolveScheduleEntry,
   completeScheduleEntry,
+  completeCampaignRequest,
 } from '../controllers/schedule.controller.js';
 
 const router = Router();
@@ -76,5 +77,11 @@ router.post(
   authenticateToken,
   authorizeRoles(ROLES.INTERVIEWER, ROLES.EXECUTIVE),
   completeScheduleEntry
+);
+router.post(
+  '/:campaignId/complete',
+  authenticateToken,
+  authorizeRoles(ROLES.EXECUTIVE),
+  completeCampaignRequest
 );
 export default router;

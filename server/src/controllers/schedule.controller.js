@@ -8,6 +8,7 @@ import {
   confirmSchedule,
   resolveScheduleConflict,
   markInterviewCompleted,
+  completeCampaign,
 } from '../services/schedule.service.js';
 
 export async function readSchedule(req, res, next) {
@@ -140,6 +141,20 @@ export async function completeScheduleEntry(req, res, next) {
     return res.status(200).json({
       success: true,
       message: 'Interview marked as completed',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function completeCampaignRequest(req, res, next) {
+  try {
+    const data = await completeCampaign(req.params.campaignId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Campaign marked as completed',
       data,
     });
   } catch (error) {

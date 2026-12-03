@@ -7,6 +7,7 @@ import {
   saveDraftSchedule,
   confirmCampaignSchedule,
   completeInterviewEntry,
+  completeCampaignIfReady,
 } from '../repositories/schedule.repository.js';
 
 function httpError(status, code, message) {
@@ -1024,4 +1025,71 @@ export async function markInterviewCompleted(campaignId, entryId, user) {
 
   const schedule = await getSchedule(campaignId);
   return schedule.entries.find((entry) => entry.id === entryId);
+}
+
+export async function completeCampaign(campaignId) {
+  await completeCampaignIfReady(
+    campaignId,
+    ({ campaign, schedule, interviews, shortlisted }) => {
+      if (!campaign) {
+        throw httpError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+      }
+
+      if (campaign.status !== 'CONFIRMED') {
+        throw httpError(
+          409,
+          'CAMPAIGN_NOT_CONFIRMED',
+          'Only a confirmed campaign can be completed'
+        );
+      }
+
+      const notCompleted = interviews
+        .filter((entry) => entry.status !== 'COMPLETED')
+        .map((entry) => applicationCode(entry.application_id));
+
+      const missingInterviews = shortlisted
+        .filter((row) => !row.interview_id)
+        .map((row) => applicationCode(row.application_id));
+
+      const missingAssessments = shortlisted
+        .filter((row) => !row.assessment_id)
+        .map((row) => applicationCode(row.application_id));
+
+      const missingResults = shortlisted
+        .filter((row) => !row.result_status)
+        .map((row) => applicationCode(row.application_id));
+
+      const unpublishedResults = shortlisted
+        .filter((row) => row.result_status && !row.published)
+        .map((row) => applicationCode(row.application_id));
+
+      if (
+        schedule?.status !== 'CONFIRMED' ||
+        notCompleted.length ||
+        missingInterviews.length ||
+        missingAssessments.length ||
+        missingResults.length ||
+        unpublishedResults.length
+      ) {
+        const error = httpError(
+          409,
+          'CAMPAIGN_COMPLETION_NOT_ALLOWED',
+          'Campaign still has unfinished interviews or results'
+        );
+
+        error.details = {
+          campaignId,
+          notCompleted,
+          missingInterviews,
+          missingAssessments,
+          missingResults,
+          unpublishedResults,
+        };
+
+        throw error;
+      }
+    }
+  );
+
+  return { id: campaignId, status: 'COMPLETED' };
 }

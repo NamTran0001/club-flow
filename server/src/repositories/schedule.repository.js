@@ -565,3 +565,68 @@ export async function listConfirmedApplicantInterviewRows(applicationIds) {
 
   return rows;
 }
+
+export async function completeCampaignIfReady(campaignId, validate) {
+  const client = await getPool().connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows: campaigns } = await client.query(
+      'SELECT id, status FROM campaigns WHERE id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    const { rows: schedules } = await client.query(
+      'SELECT status FROM schedules WHERE campaign_id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    const { rows: interviews } = await client.query(
+      `SELECT id, application_id, status
+       FROM interviews
+       WHERE campaign_id = $1
+       ORDER BY application_id`,
+      [campaignId]
+    );
+
+    const { rows: shortlisted } = await client.query(
+      `SELECT a.id AS application_id,
+              i.id AS interview_id,
+              ass.id AS assessment_id,
+              r.status AS result_status,
+              r.published
+       FROM applications AS a
+       LEFT JOIN interviews AS i
+         ON i.application_id = a.id AND i.campaign_id = $1
+       LEFT JOIN assessments AS ass ON ass.interview_id = i.id
+       LEFT JOIN results AS r ON r.application_id = a.id
+       WHERE a.campaign_id = $1
+         AND a.status = 'SHORTLISTED'
+       ORDER BY a.id`,
+      [campaignId]
+    );
+
+    // Service kiểm tra toàn bộ điều kiện trước khi đổi campaign.
+    validate({
+      campaign: campaigns[0] ?? null,
+      schedule: schedules[0] ?? null,
+      interviews,
+      shortlisted,
+    });
+
+    await client.query(
+      `UPDATE campaigns
+       SET status = 'COMPLETED', updated_at = NOW()
+       WHERE id = $1`,
+      [campaignId]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
