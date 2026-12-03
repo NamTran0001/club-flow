@@ -9,6 +9,10 @@ import {
   findApplicationById,
   insertApplication,
   listMyApplications as repoListMyApplications,
+  listApplicationsForReview as repoListApplicationsForReview,
+  updateScreening as repoUpdateScreening,
+  getApplicationStatisticsByCampaign,
+  listApplicationsForExport,
 } from '../repositories/application.repository.js';
 import { findCampaignById, findPositionsByCampaign } from '../repositories/campaign.repository.js';
 import { findUserById } from '../repositories/user.repository.js';
@@ -334,6 +338,169 @@ async function generateApplicationId() {
   );
   const next = Number.parseInt(rows[0].n, 10) + 1;
   return `application_${String(next).padStart(3, '0')}`;
+}
+
+function csvEscape(value) {
+  const str = String(value ?? '');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * C7 - List applications for Executive screening (supports filter, search, sort, pagination).
+ */
+export async function listApplicationsForReview({
+  campaignId, positionId, status, search, sortBy, order, page, limit,
+}) {
+  const { items, totalItems } = await repoListApplicationsForReview({
+    campaignId,
+    positionId,
+    status,
+    search,
+    sortBy,
+    order,
+    page,
+    limit,
+  });
+
+  return {
+    items: items.map((row) => ({
+      id: row.id,
+      applicationCode: applicationCode(row.id),
+      applicantId: row.applicant_id,
+      studentId: row.student_id,
+      fullName: row.full_name,
+      email: row.email,
+      positionId: row.position_id,
+      positionName: row.position_name || '',
+      status: row.status,
+      submittedAt: row.submitted_at instanceof Date ? row.submitted_at.toISOString() : row.submitted_at,
+    })),
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages: Math.ceil(totalItems / limit) || 0,
+    },
+  };
+}
+
+/**
+ * C7, R4, R7 - Update screening status & internal notes for one application.
+ */
+export async function screenApplication(applicationId, body) {
+  const details = {};
+  const status = body?.status;
+  const hasNotes = body?.internalNotes !== undefined;
+  const internalNotes = body?.internalNotes;
+
+  if (!['SHORTLISTED', 'REJECTED'].includes(status)) {
+    details.status = 'Must be SHORTLISTED or REJECTED';
+  }
+  if (hasNotes && (typeof internalNotes !== 'string' || internalNotes.length > 2000)) {
+    details.internalNotes = 'Must be a string of 0-2000 characters';
+  }
+  if (Object.keys(details).length) {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = details;
+    throw error;
+  }
+
+  const app = await findApplicationById(applicationId);
+  if (!app) {
+    const error = new Error('Application not found');
+    error.status = 404;
+    error.code = 'APPLICATION_NOT_FOUND';
+    throw error;
+  }
+
+  const campaign = await findCampaignById(app.campaign_id);
+  if (campaign && ['CONFIRMED', 'COMPLETED'].includes(campaign.status)) {
+    const error = new Error('Campaign is confirmed and applications are read-only');
+    error.status = 409;
+    error.code = 'APPLICATION_LOCKED';
+    throw error;
+  }
+
+  const nextNotes = hasNotes ? internalNotes : (app.internal_notes || '');
+  const updated = await repoUpdateScreening(applicationId, status, nextNotes);
+
+  return {
+    id: updated.id,
+    applicationCode: applicationCode(updated.id),
+    status: updated.status,
+    internalNotes: updated.internal_notes || '',
+    reviewedAt: updated.reviewed_at instanceof Date ? updated.reviewed_at.toISOString() : updated.reviewed_at,
+  };
+}
+
+/**
+ * C7 - Application statistics for a campaign.
+ */
+export async function getApplicationStatistics(campaignId) {
+  if (!campaignId || typeof campaignId !== 'string' || !campaignId.trim()) {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = { campaignId: 'campaignId query parameter is required' };
+    throw error;
+  }
+
+  const campaign = await findCampaignById(campaignId.trim());
+  if (!campaign) {
+    const error = new Error('Campaign not found');
+    error.status = 404;
+    error.code = 'CAMPAIGN_NOT_FOUND';
+    throw error;
+  }
+
+  const stats = await getApplicationStatisticsByCampaign(campaign.id);
+  return {
+    campaignId: campaign.id,
+    totalApplications: stats.total,
+    pending: stats.pending,
+    shortlisted: stats.shortlisted,
+    rejected: stats.rejected,
+  };
+}
+
+/**
+ * C7 - Export applications for a campaign as CSV (never includes internalNotes).
+ */
+export async function exportApplicationsCsv({ campaignId, status }) {
+  if (!campaignId || typeof campaignId !== 'string' || !campaignId.trim()) {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = { campaignId: 'campaignId query parameter is required' };
+    throw error;
+  }
+
+  const campaign = await findCampaignById(campaignId.trim());
+  if (!campaign) {
+    const error = new Error('Campaign not found');
+    error.status = 404;
+    error.code = 'CAMPAIGN_NOT_FOUND';
+    throw error;
+  }
+
+  const rows = await listApplicationsForExport({ campaignId: campaign.id, status });
+  const header = 'applicationCode,studentId,fullName,email,positionName,status,submittedAt';
+  const lines = rows.map((r) => [
+    applicationCode(r.id),
+    r.student_id,
+    r.full_name,
+    r.email,
+    r.position_name,
+    r.status,
+    r.submitted_at instanceof Date ? r.submitted_at.toISOString() : r.submitted_at,
+  ].map(csvEscape).join(','));
+
+  return [header, ...lines].join('\n');
 }
 
 // Expose helpers and storage directory for controllers and tests.

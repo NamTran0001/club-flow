@@ -107,3 +107,63 @@ export async function downloadCv(req, res, next) {
     next(error);
   }
 }
+
+export async function listApplications(req, res, next) {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page || '1', 10));
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit || '10', 10)));
+    const result = await applicationService.listApplicationsForReview({
+      campaignId: req.query.campaignId,
+      positionId: req.query.positionId,
+      status: req.query.status,
+      search: req.query.search,
+      sortBy: req.query.sortBy,
+      order: req.query.order,
+      page,
+      limit,
+    });
+    return res.status(200).json({
+      success: true,
+      data: result.items,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateScreening(req, res, next) {
+  try {
+    const data = await applicationService.screenApplication(req.params.applicationId, req.body || {});
+    return res.status(200).json({
+      success: true,
+      message: 'Application screening updated successfully',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getStatistics(req, res, next) {
+  try {
+    const data = await applicationService.getApplicationStatistics(req.query.campaignId);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function exportApplications(req, res, next) {
+  try {
+    const csv = await applicationService.exportApplicationsCsv({
+      campaignId: req.query.campaignId,
+      status: req.query.status,
+    });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="applications.csv"');
+    return res.status(200).send(csv);
+  } catch (error) {
+    next(error);
+  }
+}
