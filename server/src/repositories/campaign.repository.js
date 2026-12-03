@@ -24,11 +24,11 @@ export async function listCampaigns({ status, page, limit, publicOnly = false })
   }
 
   if (status) {
-    if (!['OPEN', 'CLOSED', 'CONFIRMED'].includes(status)) {
+    if (!['DRAFT', 'OPEN', 'CLOSED', 'CONFIRMED', 'COMPLETED'].includes(status)) {
       const error = new Error('Invalid status filter');
       error.status = 400;
       error.code = 'VALIDATION_ERROR';
-      error.details = { status: 'Must be OPEN, CLOSED or CONFIRMED' };
+      error.details = { status: 'Must be DRAFT, OPEN, CLOSED, CONFIRMED or COMPLETED' };
       throw error;
     }
     conditions.push(`status = $${i}`);

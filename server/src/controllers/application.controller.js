@@ -1,6 +1,7 @@
 // Application controller (C5 submission, C6 tracking).
 import * as applicationService from '../services/application.service.js';
 import fs from 'node:fs';
+import path from 'node:path';
 
 export async function submitApplication(req, res, next) {
   try {

@@ -1,0 +1,6 @@
+
+> clubflow-server@1.0.0 dev
+> node src/server.js
+
+ClubFlow API listening on http://0.0.0.0:3001 (ENV: development)
+^C^C
