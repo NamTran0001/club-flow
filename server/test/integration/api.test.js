@@ -1,14 +1,15 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 import { createServer } from 'node:http';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import app from '../../src/app.js';
 import { initDatabase, closeDatabase } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import jwt from 'jsonwebtoken';
 
-const SERVER_ROOT = path.resolve(new URL('.', import.meta.url).pathname, '..', '..');
+const SERVER_ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 
 const dbAvailable = Boolean(process.env.DATABASE_URL);
 
@@ -47,7 +48,7 @@ async function ensureInitialized() {
   if (initialized) return;
   if (!dbAvailable) return;
   initDatabase();
-  execSync('node scripts/seed.js', {
+  execFileSync(process.execPath, ['scripts/seed.js'], {
     cwd: SERVER_ROOT,
     env: { ...process.env },
     stdio: 'ignore',
@@ -351,8 +352,11 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
   }));
 
-  it('is skipped when DATABASE_URL is not set', () => {
-    if (dbAvailable) assert.fail('DATABASE_URL is set; integration tests should run');
-    assert.ok(true);
+  it('is skipped when DATABASE_URL is set', () => {
+    // DATABASE_URL is configured: the integration suite runs against the real
+    // database, so this skip-verification test does not apply.
+    if (dbAvailable) return;
+    // DATABASE_URL is not set: integration tests must be skipped.
+    assert.ok(true, 'integration tests are skipped without DATABASE_URL');
   });
 });

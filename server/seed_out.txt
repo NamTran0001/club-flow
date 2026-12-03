@@ -1,0 +1,2 @@
+Seeded 11 users, 3 campaigns, 8 slots, 9 applications.
+CV files stored in D:\Code\ClubFlow\server\uploads
