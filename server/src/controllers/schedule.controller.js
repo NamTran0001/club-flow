@@ -5,6 +5,7 @@ import {
   assignScheduleEntry,
   saveSchedule,
   exportScheduleCsv,
+  confirmSchedule,
 } from '../services/schedule.service.js';
 
 export async function readSchedule(req, res, next) {
@@ -91,6 +92,20 @@ export async function downloadScheduleCsv(req, res, next) {
     );
 
     return res.status(200).send(csv);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function confirmCampaignScheduleRequest(req, res, next) {
+  try {
+    const data = await confirmSchedule(req.params.campaignId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Campaign schedule confirmed',
+      data,
+    });
   } catch (error) {
     next(error);
   }

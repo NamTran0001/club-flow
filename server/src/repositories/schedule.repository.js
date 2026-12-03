@@ -383,3 +383,116 @@ export async function saveDraftSchedule(campaignId, validate) {
     client.release();
   }
 }
+
+export async function confirmCampaignSchedule(campaignId, validate) {
+  const client = await getPool().connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows: campaigns } = await client.query(
+      'SELECT id, status FROM campaigns WHERE id = $1 FOR UPDATE',
+      [campaignId]
+    );
+
+    const { rows: schedules } = await client.query(
+      `SELECT campaign_id, status,
+              TO_CHAR(interview_date, 'YYYY-MM-DD') AS date,
+              TO_CHAR(start_time, 'HH24:MI') AS window_start,
+              TO_CHAR(end_time, 'HH24:MI') AS window_end,
+              slot_duration
+       FROM schedules
+       WHERE campaign_id = $1
+       FOR UPDATE`,
+      [campaignId]
+    );
+
+    const { rows: applications } = await client.query(
+      `SELECT id, status, applicant_id, position_id, availability_slot_ids
+       FROM applications
+       WHERE campaign_id = $1
+       ORDER BY id`,
+      [campaignId]
+    );
+
+    const { rows: interviews } = await client.query(
+      `SELECT i.id, i.application_id, i.interviewer_id, i.room_id,
+              i.start_time, i.end_time, i.status,
+              a.applicant_id, a.position_id, a.status AS application_status,
+              a.availability_slot_ids
+       FROM interviews AS i
+       JOIN applications AS a ON a.id = i.application_id
+       WHERE i.campaign_id = $1
+       ORDER BY i.id`,
+      [campaignId]
+    );
+
+    const { rows: slots } = await client.query(
+      `SELECT id, start_time, end_time
+       FROM slots
+       WHERE campaign_id = $1`,
+      [campaignId]
+    );
+
+    const { rows: assignments } = await client.query(
+      `SELECT ip.interviewer_id, ip.position_id
+       FROM interviewer_positions AS ip
+       JOIN users AS u ON u.id = ip.interviewer_id
+       WHERE ip.campaign_id = $1
+         AND u.role = 'INTERVIEWER'
+         AND u.is_active = TRUE`,
+      [campaignId]
+    );
+
+    const { rows: availability } = await client.query(
+      `SELECT interviewer_id, start_time, end_time
+       FROM interviewer_availability
+       WHERE campaign_id = $1 AND is_available = TRUE`,
+      [campaignId]
+    );
+
+    const { rows: rooms } = await client.query(
+      'SELECT id FROM rooms'
+    );
+
+    // Service kiểm tra toàn bộ điều kiện trước khi đổi bất kỳ trạng thái nào.
+    validate({
+      campaign: campaigns[0] ?? null,
+      schedule: schedules[0] ?? null,
+      applications,
+      interviews,
+      slots,
+      assignments,
+      availability,
+      rooms,
+    });
+
+    await client.query(
+      `UPDATE interviews
+       SET status = 'CONFIRMED'
+       WHERE campaign_id = $1 AND status = 'PROPOSED'`,
+      [campaignId]
+    );
+
+    await client.query(
+      `UPDATE schedules
+       SET status = 'CONFIRMED', updated_at = NOW()
+       WHERE campaign_id = $1`,
+      [campaignId]
+    );
+
+    await client.query(
+      `UPDATE campaigns
+       SET status = 'CONFIRMED', updated_at = NOW()
+       WHERE id = $1`,
+      [campaignId]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

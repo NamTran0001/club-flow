@@ -5,6 +5,7 @@ import {
   replaceDraftSchedule,
   updateDraftScheduleEntry,
   saveDraftSchedule,
+  confirmCampaignSchedule,
 } from '../repositories/schedule.repository.js';
 
 function httpError(status, code, message) {
@@ -701,4 +702,181 @@ export async function exportScheduleCsv(campaignId) {
     columns.map(csvCell).join(','),
     ...rows.map((row) => row.map(csvCell).join(',')),
   ].join('\r\n') + '\r\n';
+}
+
+export async function confirmSchedule(campaignId) {
+  await confirmCampaignSchedule(
+    campaignId,
+    ({
+      campaign,
+      schedule,
+      applications,
+      interviews,
+      slots,
+      assignments,
+      availability,
+      rooms,
+    }) => {
+      if (!campaign) {
+        throw httpError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
+      }
+
+      const shortlisted = applications.filter(
+        (application) => application.status === 'SHORTLISTED'
+      );
+
+      const unreviewedApplications = applications
+        .filter((application) => application.status === 'PENDING')
+        .map((application) => applicationCode(application.id));
+
+      const conflicts = new Set();
+      const unassigned = new Set();
+      const roomIds = new Set(rooms.map((room) => room.id));
+
+      const windowStart = schedule
+        ? Date.parse(
+            `${schedule.date}T${schedule.window_start}:00+07:00`
+          )
+        : NaN;
+      const windowEnd = schedule
+        ? Date.parse(
+            `${schedule.date}T${schedule.window_end}:00+07:00`
+          )
+        : NaN;
+
+      for (const application of shortlisted) {
+        const matching = interviews.filter(
+          (interview) => interview.application_id === application.id
+        );
+        const code = applicationCode(application.id);
+
+        if (matching.length !== 1 || !schedule) {
+          unassigned.add(code);
+          continue;
+        }
+
+        const interview = matching[0];
+
+        if (interview.status === 'CONFLICT') {
+          conflicts.add(code);
+          continue;
+        }
+
+        if (
+          interview.status !== 'PROPOSED' ||
+          !interview.interviewer_id ||
+          !interview.room_id ||
+          !interview.start_time ||
+          !interview.end_time
+        ) {
+          unassigned.add(code);
+          continue;
+        }
+
+        const start = interview.start_time.getTime();
+        const end = interview.end_time.getTime();
+
+        const selectedIds = Array.isArray(
+          application.availability_slot_ids
+        )
+          ? application.availability_slot_ids
+          : [];
+
+        const applicantAvailable = slots.some(
+          (slot) =>
+            selectedIds.includes(slot.id) &&
+            slot.start_time.getTime() <= start &&
+            end <= slot.end_time.getTime()
+        );
+
+        const interviewerQualified = assignments.some(
+          (assignment) =>
+            assignment.interviewer_id === interview.interviewer_id &&
+            assignment.position_id === application.position_id
+        );
+
+        const interviewerAvailable = availability.some(
+          (interval) =>
+            interval.interviewer_id === interview.interviewer_id &&
+            interval.start_time.getTime() <= start &&
+            end <= interval.end_time.getTime()
+        );
+
+        if (
+          !Number.isFinite(windowStart) ||
+          !Number.isFinite(windowEnd) ||
+          start < windowStart ||
+          end > windowEnd ||
+          end - start !== schedule.slot_duration * 60_000 ||
+          !applicantAvailable ||
+          !interviewerQualified ||
+          !interviewerAvailable ||
+          !roomIds.has(interview.room_id)
+        ) {
+          unassigned.add(code);
+        }
+      }
+
+      // Không chỉ tin vào status trong DB: kiểm tra xung đột thực tế.
+      for (let index = 0; index < interviews.length; index += 1) {
+        const first = interviews[index];
+        if (!first.start_time || !first.end_time) continue;
+
+        for (let next = index + 1; next < interviews.length; next += 1) {
+          const second = interviews[next];
+          if (!second.start_time || !second.end_time) continue;
+
+          const overlap =
+            first.start_time < second.end_time &&
+            second.start_time < first.end_time;
+
+          const sameResource =
+            first.applicant_id === second.applicant_id ||
+            first.interviewer_id === second.interviewer_id ||
+            first.room_id === second.room_id;
+
+          if (overlap && sameResource) {
+            conflicts.add(applicationCode(first.application_id));
+            conflicts.add(applicationCode(second.application_id));
+          }
+        }
+      }
+
+      // Không cho một application chưa SHORTLISTED lọt vào lịch.
+      for (const interview of interviews) {
+        if (interview.application_status !== 'SHORTLISTED') {
+          conflicts.add(applicationCode(interview.application_id));
+        }
+      }
+
+      const campaignClosed = campaign.status === 'CLOSED';
+      const scheduleDraft = schedule?.status === 'DRAFT';
+
+      if (
+        !campaignClosed ||
+        !scheduleDraft ||
+        unreviewedApplications.length > 0 ||
+        conflicts.size > 0 ||
+        unassigned.size > 0
+      ) {
+        const error = httpError(
+          409,
+          'CONFIRMATION_NOT_ALLOWED',
+          'Campaign cannot be confirmed while blockers remain.'
+        );
+
+        error.details = {
+          campaignId,
+          campaignClosed,
+          unreviewedApplications: unreviewedApplications.sort(),
+          conflicts: [...conflicts].sort(),
+          unassigned: [...unassigned].sort(),
+        };
+
+        throw error;
+      }
+    }
+  );
+
+  return { id: campaignId, status: 'CONFIRMED' };
 }
