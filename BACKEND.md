@@ -101,7 +101,18 @@ All timestamps are `TIMESTAMPTZ` in UTC. Schema is in version-controlled SQL mig
 - Reason: keeps the session across page reloads while remaining accessible only to the same-origin page; a 401 clears the stored token and sends the user to sign-in.
 - `POST /api/auth/login` returns `{ accessToken, user }`; `POST /api/auth/logout` clears the client session (stateless JWT, no server-side revocation).
 
-## 8. Product owner decisions
+## 8. Frontend integration
+
+The React client (`client/`) already talks to the backend through relative `/api` paths only, using the single API client in `client/src/api/client.js` (`apiRequest` / `apiBlobRequest`). It never calls raw `fetch` and never hardcodes `http://localhost:3001`.
+
+- `client/vite.config.js` proxies `/api` to `http://localhost:3001` in both `server.proxy` and `preview.proxy` (AGENTS.md §1). So in development/preview, `/api/...` is forwarded to whatever server runs on port 3001 — the real Express backend when it is running, or the mock API when that is running instead.
+- Authentication: `AuthProvider` (`client/src/auth/AuthContext.jsx`) stores the bearer token in `localStorage` under `clubflow.auth.token`, restores the session with `GET /api/auth/me` on load, and sends `Authorization: Bearer <token>` on every protected request. A 401 clears the stored token and routes the user to sign-in.
+- Protected routes use `ProtectedRoute` (`client/src/auth/ProtectedRoute.jsx`) with role checks (`client/src/auth/roles.js`).
+- Mock support is preserved: the mock server (`mock/server.mjs`) still exists and can be used by running it on port 3001 instead of the Express backend; no frontend code needs to change because all calls go through the `/api` proxy.
+
+No frontend code change was required to integrate with the real backend; the existing UI and business logic are preserved.
+
+## 9. Product owner decisions
 
 No product-owner post is relied on yet for Member 1's scope. The team follows the brief: rules R1–R8 and flaws S1–S5 are enforced on the server. Add a link to each post here before relying on a decision the brief leaves open.
 
