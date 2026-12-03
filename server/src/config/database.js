@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Load .env from project root: ClubFlow/.env
 dotenv.config({
-  path: path.resolve(__dirname, '../../../.env'),
+  path: path.resolve(__dirname, '../../.env'),
 });
 
 let pool = null;

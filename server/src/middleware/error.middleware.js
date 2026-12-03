@@ -4,6 +4,15 @@ import multer from 'multer';
 // One error handler for the whole app. Never exposes stack traces, SQL errors,
 // filesystem paths, secrets or internal implementation details to clients.
 export function errorMiddleware(err, req, res, next) {
+  // Malformed JSON body -> 400 VALIDATION_ERROR (not 500)
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).type('application/json').json({
+      success: false,
+      message: 'Malformed JSON request body',
+      error: { code: 'VALIDATION_ERROR' },
+    });
+  }
+  
   // Multer upload errors (e.g. file exceeds the 5 MB limit).
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
