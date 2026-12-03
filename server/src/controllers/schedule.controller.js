@@ -4,6 +4,7 @@ import {
   editScheduleEntry,
   assignScheduleEntry,
   saveSchedule,
+  exportScheduleCsv,
 } from '../services/schedule.service.js';
 
 export async function readSchedule(req, res, next) {
@@ -74,6 +75,22 @@ export async function saveScheduleDraft(req, res, next) {
       message: 'Schedule saved',
       data,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function downloadScheduleCsv(req, res, next) {
+  try {
+    const csv = await exportScheduleCsv(req.params.campaignId);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="interview-schedule.csv"'
+    );
+
+    return res.status(200).send(csv);
   } catch (error) {
     next(error);
   }

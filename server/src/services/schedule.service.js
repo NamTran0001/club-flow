@@ -659,3 +659,46 @@ export async function saveSchedule(campaignId) {
     savedAt: savedAt.toISOString(),
   };
 }
+
+export async function exportScheduleCsv(campaignId) {
+  const schedule = await getSchedule(campaignId);
+
+  const csvCell = (value) => {
+    const raw = String(value ?? '');
+
+    // Tránh tên do người dùng nhập bị Excel hiểu thành công thức.
+    const safe = /^[\s\u0000-\u001f]*[=+\-@]/.test(raw)
+      ? `'${raw}`
+      : raw;
+
+    return `"${safe.replaceAll('"', '""')}"`;
+  };
+
+  const columns = [
+    'applicationCode',
+    'applicantName',
+    'positionName',
+    'interviewerName',
+    'roomName',
+    'startTime',
+    'endTime',
+    'status',
+  ];
+
+  const rows = schedule.entries.map((entry) => [
+    entry.applicationCode,
+    entry.applicantName,
+    entry.positionName,
+    entry.interviewer?.fullName,
+    entry.room?.name,
+    entry.startTime,
+    entry.endTime,
+    entry.status,
+  ]);
+
+  // BOM giúp Excel trên Windows nhận tiếng Việt UTF-8.
+  return '\uFEFF' + [
+    columns.map(csvCell).join(','),
+    ...rows.map((row) => row.map(csvCell).join(',')),
+  ].join('\r\n') + '\r\n';
+}

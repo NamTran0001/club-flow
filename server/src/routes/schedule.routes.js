@@ -8,6 +8,7 @@ import {
   patchScheduleEntry,
   createScheduleEntry,
   saveScheduleDraft,
+  downloadScheduleCsv,
 } from '../controllers/schedule.controller.js';
 
 const router = Router();
@@ -45,6 +46,13 @@ router.put(
   authenticateToken,
   authorizeRoles(ROLES.EXECUTIVE),
   saveScheduleDraft
+);
+
+router.get(
+  '/:campaignId/schedule/export',
+  authenticateToken,
+  authorizeRoles(ROLES.EXECUTIVE),
+  downloadScheduleCsv
 );
 
 export default router;
