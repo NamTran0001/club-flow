@@ -6,6 +6,7 @@ import {
   saveSchedule,
   exportScheduleCsv,
   confirmSchedule,
+  resolveScheduleConflict,
 } from '../services/schedule.service.js';
 
 export async function readSchedule(req, res, next) {
@@ -104,6 +105,23 @@ export async function confirmCampaignScheduleRequest(req, res, next) {
     return res.status(200).json({
       success: true,
       message: 'Campaign schedule confirmed',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resolveScheduleEntry(req, res, next) {
+  try {
+    const data = await resolveScheduleConflict(
+      req.params.campaignId,
+      req.params.entryId
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Conflict resolved',
       data,
     });
   } catch (error) {

@@ -10,6 +10,7 @@ import {
   saveScheduleDraft,
   downloadScheduleCsv,
   confirmCampaignScheduleRequest,
+  resolveScheduleEntry,
 } from '../controllers/schedule.controller.js';
 
 const router = Router();
@@ -61,6 +62,13 @@ router.post(
   authenticateToken,
   authorizeRoles(ROLES.EXECUTIVE),
   confirmCampaignScheduleRequest
+);
+
+router.post(
+  '/:campaignId/schedule/entries/:entryId/resolve',
+  authenticateToken,
+  authorizeRoles(ROLES.EXECUTIVE),
+  resolveScheduleEntry
 );
 
 export default router;

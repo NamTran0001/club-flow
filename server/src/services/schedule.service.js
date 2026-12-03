@@ -880,3 +880,79 @@ export async function confirmSchedule(campaignId) {
 
   return { id: campaignId, status: 'CONFIRMED' };
 }
+
+export async function resolveScheduleConflict(campaignId, entryId) {
+  const before = await getSchedule(campaignId);
+  const entry = before.entries.find((item) => item.id === entryId);
+
+  if (!entry) {
+    throw httpError(404, 'ENTRY_NOT_FOUND', 'Interview entry not found');
+  }
+
+  if (before.status === 'CONFIRMED') {
+    throw httpError(
+      409,
+      'SCHEDULE_ALREADY_CONFIRMED',
+      'Confirmed schedule cannot be edited'
+    );
+  }
+
+  const affectedIds = new Set([entryId, ...entry.conflictWith]);
+
+  // Gọi lại sau khi xung đột đã được xử lý: trả trạng thái hiện tại.
+  if (entry.status !== 'CONFLICT' && entry.conflictWith.length === 0) {
+    return {
+      updatedEntries: [entry],
+      summary: before.summary,
+    };
+  }
+
+  if (!entry.interviewer || !entry.room) {
+    throw httpError(
+      409,
+      'NO_AVAILABLE_SLOT',
+      'Entry needs an interviewer and room before resolving'
+    );
+  }
+
+  const durationMs = before.slotDuration * 60_000;
+  const firstMs = Date.parse(`${before.date}T${before.startTime}:00+07:00`);
+  const lastMs = Date.parse(`${before.date}T${before.endTime}:00+07:00`);
+
+  for (
+    let startMs = firstMs;
+    startMs + durationMs <= lastMs;
+    startMs += durationMs
+  ) {
+    try {
+      const after = await editScheduleEntry(campaignId, entryId, {
+        startTime: new Date(startMs).toISOString(),
+        endTime: new Date(startMs + durationMs).toISOString(),
+        interviewerId: entry.interviewer.id,
+        roomId: entry.room.id,
+      });
+
+      return {
+        updatedEntries: after.entries.filter(
+          (item) => affectedIds.has(item.id)
+        ),
+        summary: after.summary,
+      };
+    } catch (error) {
+      if (
+        error.code === 'NO_AVAILABLE_SLOT' ||
+        error.code === 'SCHEDULE_CONFLICT'
+      ) {
+        continue;
+      }
+
+      throw error;
+    }
+  }
+
+  throw httpError(
+    409,
+    'NO_AVAILABLE_SLOT',
+    'No conflict-free slot is available for this entry'
+  );
+}
