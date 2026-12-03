@@ -5,6 +5,7 @@
 //   R3 - one application per applicant per position (409 duplicate).
 //   S5 - secure CV upload (magic bytes, safe filenames, ownership on access).
 import { hasAssignedConfirmedInterview } from '../repositories/interviewer.repository.js';
+import { listConfirmedApplicantInterviewRows } from '../repositories/schedule.repository.js';
 import {
   findApplicationByApplicantPosition,
   findApplicationById,
@@ -108,8 +109,21 @@ export async function getMyApplications({ applicantId, status, page, limit }) {
     page,
     limit,
   });
+
+  const interviewRows = await listConfirmedApplicantInterviewRows(
+    items.map((item) => item.id)
+  );
+  const interviewsByApplication = new Map(
+    interviewRows.map((row) => [row.application_id, row])
+  );
+
   return {
-    items: items.map(mapApplicationListRow),
+    items: items.map((row) => ({
+      ...mapApplicationListRow(row),
+      interview: mapConfirmedInterview(
+        interviewsByApplication.get(row.id)
+      ),
+    })),
     pagination: {
       page,
       limit,
@@ -140,10 +154,15 @@ export async function getApplicationDetail(applicationId, viewerUser) {
     }
   }
 
+  const interviewRows = await listConfirmedApplicantInterviewRows(
+    [applicationId]
+  );
+  const data = mapApplicationDetailRow(app, isExecutive);
+  data.interview = mapConfirmedInterview(interviewRows[0]);
+
   return {
     kind: 'OK',
-    data: mapApplicationDetailRow(app, isExecutive),
-    // cv_storage_name is internal: used to serve the file, never sent to the client.
+    data,
     storageName: app.cv_storage_name,
   };
 }
@@ -439,6 +458,21 @@ export async function screenApplication(applicationId, body) {
     status: updated.status,
     internalNotes: updated.internal_notes || '',
     reviewedAt: updated.reviewed_at instanceof Date ? updated.reviewed_at.toISOString() : updated.reviewed_at,
+  };
+}
+
+function mapConfirmedInterview(row) {
+  if (!row) return null;
+
+  return {
+    date: row.date,
+    startTime: row.start_time.toISOString(),
+    endTime: row.end_time.toISOString(),
+    room: {
+      id: row.room_id,
+      name: row.room_name,
+    },
+    status: row.status,
   };
 }
 

@@ -546,3 +546,22 @@ export async function completeInterviewEntry(
     client.release();
   }
 }
+export async function listConfirmedApplicantInterviewRows(applicationIds) {
+  if (applicationIds.length === 0) return [];
+
+  const { rows } = await getPool().query(
+    `SELECT i.application_id,
+            TO_CHAR(s.interview_date, 'YYYY-MM-DD') AS date,
+            i.start_time, i.end_time, i.status,
+            r.id AS room_id, r.name AS room_name
+     FROM interviews AS i
+     JOIN schedules AS s ON s.campaign_id = i.campaign_id
+     JOIN rooms AS r ON r.id = i.room_id
+     WHERE i.application_id = ANY($1::text[])
+       AND s.status = 'CONFIRMED'
+       AND i.status IN ('CONFIRMED', 'COMPLETED')`,
+    [applicationIds]
+  );
+
+  return rows;
+}
