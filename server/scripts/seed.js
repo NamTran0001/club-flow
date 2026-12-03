@@ -385,7 +385,7 @@ async function main() {
         [u.id, u.email, passwordHash, u.fullName, u.role, u.studentId, true]
       );
     }
-    
+
     // Demo interview rooms.
     for (const room of [
       { id: 'room_a', name: 'Phòng A', location: 'Tầng 2 (Media Lab)' },
@@ -455,7 +455,7 @@ async function main() {
         [id, interviewerId, campaignId, startTime, endTime]
       );
     }
-    
+
     // Applications + CV files
     const existingAppIds = APPLICATIONS.map((a) => a.id);
     for (const a of APPLICATIONS) {
