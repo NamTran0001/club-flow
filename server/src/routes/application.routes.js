@@ -1,8 +1,3 @@
-// Application routes (C5 submission, C6 tracking).
-//
-// Route declaration order (docs/api/applications.md §38): static routes are
-// registered before dynamic :applicationId routes so that `me`, `statistics`
-// and `export` are not captured by the dynamic segment.
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware.js';
 import { authorizeRoles } from '../middleware/role.middleware.js';
@@ -11,6 +6,7 @@ import { ROLES } from '../constants/roles.js';
 import * as applicationController from '../controllers/application.controller.js';
 
 const router = Router();
+const requireExec = [authenticateToken, authorizeRoles(ROLES.EXECUTIVE)];
 
 // C5 - Submit an application (Applicant only, multipart/form-data).
 router.post(
@@ -21,7 +17,7 @@ router.post(
   applicationController.submitApplication
 );
 
-// C6 - List the authenticated Applicant's applications.
+// Static routes MUST come before /:applicationId
 router.get(
   '/me',
   authenticateToken,
@@ -29,14 +25,19 @@ router.get(
   applicationController.listMyApplications
 );
 
-// C6 - Download a CV (Applicant own / Executive / Interviewer assigned).
+router.get('/statistics', ...requireExec, applicationController.getStatistics);
+router.get('/export', ...requireExec, applicationController.exportApplications);
+router.get('/', ...requireExec, applicationController.listApplications);
+
+// Dynamic :applicationId routes
+router.patch('/:applicationId/screening', ...requireExec, applicationController.updateScreening);
+
 router.get(
   '/:applicationId/cv',
   authenticateToken,
   applicationController.downloadCv
 );
 
-// C6 - Read one application (Applicant own / Executive / Interviewer assigned).
 router.get(
   '/:applicationId',
   authenticateToken,

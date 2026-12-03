@@ -368,7 +368,7 @@ async function main() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-
+    await client.query('SELECT pg_advisory_xact_lock(20261207)');
     await clearTables(client);
 
     // Users
