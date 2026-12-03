@@ -1,0 +1,236 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import app from '../../src/app.js';
+import { initDatabase, closeDatabase } from '../../src/config/database.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_ROOT = path.resolve(HERE, '../..');
+
+let server;
+let baseUrl;
+let execToken;
+let studentToken;
+
+async function api(method, urlPath, { token, body } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`${baseUrl}${urlPath}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  return { status: res.status, json, text };
+}
+
+async function login(email, password) {
+  const res = await api('POST', '/api/auth/login', {
+    body: { email, password },
+  });
+  assert.equal(res.status, 200, `Login failed for ${email}: ${res.text}`);
+  return res.json.data.accessToken;
+}
+
+describe('Executive — Campaign, Positions & Slots (C3, R1, R7, S4)', () => {
+  before(async () => {
+    // Ensure schema and deterministic seed exist (works on an empty DB).
+    execFileSync(process.execPath, [path.join(SERVER_ROOT, 'scripts/migrate.js')], {
+      cwd: SERVER_ROOT,
+      stdio: 'inherit',
+    });
+    execFileSync(process.execPath, [path.join(SERVER_ROOT, 'scripts/seed.js')], {
+      cwd: SERVER_ROOT,
+      stdio: 'inherit',
+    });
+
+    initDatabase();
+    server = await new Promise((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    const { port } = server.address();
+    baseUrl = `http://127.0.0.1:${port}`;
+
+    execToken = await login('exec@clubflow.test', 'exec-demo');
+    studentToken = await login('studenta@clubflow.test', 'studenta-demo');
+  });
+
+  after(async () => {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    await closeDatabase();
+  });
+
+  it('S4 Applicant cannot create a campaign (403) while Executive can (201)', async () => {
+    const payload = {
+      name: 'Tuyển thành viên đợt 2 năm 2026',
+      clubName: 'CLB Công nghệ thông tin',
+      description: 'Tuyển bổ sung nhân sự cho học kỳ 2.',
+      applicationStartDate: '2026-12-01T00:00:00+07:00',
+      applicationEndDate: '2026-12-15T23:59:59+07:00',
+      interviewDate: '2026-12-20',
+      instructions: 'Nộp CV PDF tối đa 5 MB.',
+      positions: [
+        {
+          name: 'Design & Media',
+          department: 'Media & Communications',
+          quota: 2,
+          description: 'Thiết kế ấn phẩm truyền thông.',
+          requirements: 'Biết Figma hoặc Canva.',
+        },
+      ],
+    };
+
+    const forbidden = await api('POST', '/api/campaigns', {
+      token: studentToken,
+      body: payload,
+    });
+    assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.json?.error?.code, 'FORBIDDEN');
+
+    const created = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: payload,
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json?.success, true);
+    assert.equal(created.json?.data?.status, 'DRAFT');
+    assert.equal(created.json?.data?.positions?.length, 1);
+  });
+
+  it('R1 creating a campaign with invalid dates or missing name returns 400 with field details', async () => {
+    const res = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: '',
+        clubName: 'CLB Công nghệ thông tin',
+        applicationStartDate: '2026-12-15T00:00:00+07:00',
+        applicationEndDate: '2026-12-01T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        positions: [{ name: 'Design', department: 'Media', quota: 2 }],
+      },
+    });
+    assert.equal(res.status, 400);
+    assert.equal(res.json?.error?.code, 'VALIDATION_ERROR');
+    assert.ok(res.json?.error?.details?.name);
+    assert.ok(res.json?.error?.details?.applicationEndDate);
+  });
+
+  it('R1 publishing an incomplete draft campaign (zero positions) returns 400 and stays DRAFT', async () => {
+    // campaign_slots in seed is DRAFT with 0 positions
+    const refused = await api('POST', '/api/campaigns/campaign_slots/open', {
+      token: execToken,
+    });
+    assert.equal(refused.status, 400);
+    assert.equal(refused.json?.error?.code, 'VALIDATION_ERROR');
+    assert.ok(refused.json?.error?.details?.positions);
+
+    const check = await api('GET', '/api/campaigns/campaign_slots', {
+      token: execToken,
+    });
+    assert.equal(check.status, 200);
+    assert.equal(check.json?.data?.status, 'DRAFT');
+  });
+
+  it('R1 adding a position and publishing a complete draft succeeds (200 OPEN)', async () => {
+    const pos = await api('POST', '/api/campaigns/campaign_slots/positions', {
+      token: execToken,
+      body: {
+        department: 'Ban Nội dung',
+        name: 'Writer',
+        quota: 2,
+        description: 'Viết bài truyền thông.',
+        requirements: 'Viết rõ ràng.',
+      },
+    });
+    assert.equal(pos.status, 201);
+    const positionId = pos.json?.data?.id;
+    assert.ok(positionId);
+
+    const updated = await api('PATCH', `/api/campaigns/campaign_slots/positions/${positionId}`, {
+      token: execToken,
+      body: { quota: 3 },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.json?.data?.quota, 3);
+
+    const opened = await api('POST', '/api/campaigns/campaign_slots/open', {
+      token: execToken,
+    });
+    assert.equal(opened.status, 200);
+    assert.equal(opened.json?.data?.status, 'OPEN');
+  });
+
+  it('Executive can list, create, detect overlap, and delete unused slots on a draft campaign', async () => {
+    // Create a fresh draft campaign for slot testing
+    const draft = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: 'Draft for slots',
+        clubName: 'CLB CNTT',
+        applicationStartDate: '2026-12-01T00:00:00+07:00',
+        applicationEndDate: '2026-12-10T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        positions: [{ name: 'Dev', department: 'Tech', quota: 2 }],
+      },
+    });
+    assert.equal(draft.status, 201);
+    const cid = draft.json.data.id;
+
+    const created = await api('POST', `/api/campaigns/${cid}/slots`, {
+      token: execToken,
+      body: {
+        slots: [
+          { startTime: '2026-12-20T09:00:00+07:00', endTime: '2026-12-20T09:20:00+07:00' },
+        ],
+      },
+    });
+    assert.equal(created.status, 201);
+    const slotId = created.json.data[0].id;
+
+    // Overlapping slot must be refused with 409 SLOT_OVERLAP
+    const overlap = await api('POST', `/api/campaigns/${cid}/slots`, {
+      token: execToken,
+      body: {
+        slots: [
+          { startTime: '2026-12-20T09:10:00+07:00', endTime: '2026-12-20T09:30:00+07:00' },
+        ],
+      },
+    });
+    assert.equal(overlap.status, 409);
+    assert.equal(overlap.json?.error?.code, 'SLOT_OVERLAP');
+
+    const del = await api('DELETE', `/api/campaigns/${cid}/slots/${slotId}`, {
+      token: execToken,
+    });
+    assert.equal(del.status, 200);
+  });
+
+  it('R7 editing a CONFIRMED campaign is refused with 409 CAMPAIGN_LOCKED', async () => {
+    // campaign_002 in seed is CONFIRMED
+    const res = await api('PATCH', '/api/campaigns/campaign_002', {
+      token: execToken,
+      body: { name: 'Should not change' },
+    });
+    assert.equal(res.status, 409);
+    assert.equal(res.json?.error?.code, 'CAMPAIGN_LOCKED');
+  });
+
+  it('Executive can close an OPEN campaign (200 CLOSED)', async () => {
+    const res = await api('POST', '/api/campaigns/campaign_001/close', {
+      token: execToken,
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.json?.data?.status, 'CLOSED');
+  });
+});
