@@ -7,6 +7,8 @@ import interviewerRoutes from './routes/interviewer.routes.js';
 import roomRoutes from './routes/room.routes.js';
 import scheduleRoutes from './routes/schedule.routes.js';
 import assessmentRoutes from './routes/assessment.routes.js';
+import resultRoutes from './routes/result.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
 
 const app = express();
 
@@ -31,6 +33,8 @@ app.use('/api/interviewers', interviewerRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/campaigns', scheduleRoutes);
 app.use('/api/interviews', assessmentRoutes);
+app.use('/api/applications', resultRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // 404 for unknown API paths.
 app.use('/api', (_req, res) => {
