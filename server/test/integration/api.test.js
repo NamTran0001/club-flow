@@ -9,15 +9,11 @@ import { initDatabase, closeDatabase } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import jwt from 'jsonwebtoken';
 
-<<<<<<< HEAD
-const SERVER_ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
-=======
 const SERVER_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
   '..'
 );
->>>>>>> 9d8f3da3c3e8e7f790451a8288e187c13163a8f3
 
 const dbAvailable = Boolean(process.env.DATABASE_URL);
 
@@ -59,16 +55,6 @@ function formWith(fields, file) {
 }
 
 async function ensureInitialized() {
-<<<<<<< HEAD
-  if (initialized) return;
-  if (!dbAvailable) return;
-  initDatabase();
-  execFileSync(process.execPath, ['scripts/seed.js'], {
-    cwd: SERVER_ROOT,
-    env: { ...process.env },
-    stdio: 'ignore',
-  });
-=======
   if (initialized || !dbAvailable) return;
 
   for (const script of ['scripts/migrate.js', 'scripts/seed.js']) {
@@ -79,32 +65,20 @@ async function ensureInitialized() {
     });
   }
 
->>>>>>> 9d8f3da3c3e8e7f790451a8288e187c13163a8f3
   initDatabase();
   server = createServer(app);
+
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
   port = server.address().port;
   baseUrl = `http://127.0.0.1:${port}`;
 
-  // request() calls ensureInitialized(), so mark the server ready before login.
   initialized = true;
 
   execToken = await signIn('exec@clubflow.test', 'exec-demo');
   studentAToken = await signIn('studenta@clubflow.test', 'studenta-demo');
   studentBToken = await signIn('studentb@clubflow.test', 'studentb-demo');
 }
-
-after(async () => {
-  if (server) {
-    await new Promise((resolve, reject) => {
-      server.close((error) => error ? reject(error) : resolve());
-    });
-  }
-
-  if (dbAvailable) {
-    await closeDatabase();
-  }
-});
 
 async function signIn(email, password) {
   const r = await request('POST', '/api/auth/login', { email, password });
@@ -406,20 +380,11 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
   }));
 
-<<<<<<< HEAD
-  it('is skipped when DATABASE_URL is set', () => {
-    // DATABASE_URL is configured: the integration suite runs against the real
-    // database, so this skip-verification test does not apply.
-    if (dbAvailable) return;
-    // DATABASE_URL is not set: integration tests must be skipped.
-    assert.ok(true, 'integration tests are skipped without DATABASE_URL');
-=======
   it('is skipped when DATABASE_URL is not set', (t) => {
     if (dbAvailable) {
       t.skip('DATABASE_URL is set; integration tests are running');
       return;
     }
     assert.ok(true);
->>>>>>> 9d8f3da3c3e8e7f790451a8288e187c13163a8f3
   });
 });
