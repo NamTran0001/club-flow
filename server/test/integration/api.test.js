@@ -243,6 +243,38 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     availabilitySlotIds: JSON.stringify(['slot_001']),
   };
 
+  for (const { label, today } of [
+    { label: 'before the application window opens', today: '2026-10-14' },
+    { label: 'after the application window closes', today: '2026-10-31' },
+  ]) {
+    it(`R2 refuses submission ${label} even when the campaign is OPEN`, guarded(async () => {
+      await ensureInitialized();
+
+      const previousToday = process.env.APP_TODAY;
+      process.env.APP_TODAY = today;
+
+      try {
+        const cv = new Blob([makePdfBuffer()], { type: 'application/pdf' });
+        const r = await request(
+          'POST',
+          '/api/applications',
+          formWith(baseFields, cv),
+          studentAToken,
+          true,
+        );
+
+        assert.equal(r.status, 409, JSON.stringify(r.body));
+        assert.equal(r.body.error.code, 'CAMPAIGN_CLOSED');
+      } finally {
+        if (previousToday === undefined) {
+          delete process.env.APP_TODAY;
+        } else {
+          process.env.APP_TODAY = previousToday;
+        }
+      }
+    }));
+  }
+  
   it('submits an application successfully with a PDF CV', guarded(async () => {
     await ensureInitialized();
     const bytes = Buffer.alloc(5 * 1024 * 1024, 32);

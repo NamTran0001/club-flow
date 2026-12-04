@@ -267,7 +267,23 @@ export async function submitApplication(applicantUser, fields, cvFile) {
   }
 
   // --- 5. Campaign must be OPEN ---
-  if (campaign.status !== 'OPEN') {
+    // The demo can pin a calendar day in Vietnam. Otherwise use the request time.
+  const startsAt = new Date(campaign.application_start_date).getTime();
+  const endsAt = new Date(campaign.application_end_date).getTime();
+  const demoDay = process.env.APP_TODAY?.trim();
+  const now = Date.now();
+
+  const dayStart = demoDay
+    ? Date.parse(`${demoDay}T00:00:00+07:00`)
+    : now;
+
+  const dayEnd = demoDay
+    ? dayStart + 24 * 60 * 60 * 1000 - 1
+    : now;
+
+  const isWithinApplicationPeriod = dayEnd >= startsAt && dayStart <= endsAt;
+
+  if (campaign.status !== 'OPEN' || !isWithinApplicationPeriod) {
     const error = new Error('The campaign is not accepting applications');
     error.status = 409;
     error.code = 'CAMPAIGN_CLOSED';
