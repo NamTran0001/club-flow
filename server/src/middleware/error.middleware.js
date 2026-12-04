@@ -4,6 +4,8 @@ import multer from 'multer';
 // One error handler for the whole app. Never exposes stack traces, SQL errors,
 // filesystem paths, secrets or internal implementation details to clients.
 export function errorMiddleware(err, req, res, next) {
+  if (res.headersSent) return next(err);
+
   // Malformed JSON body -> 400 VALIDATION_ERROR (not 500)
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).type('application/json').json({
@@ -33,9 +35,14 @@ export function errorMiddleware(err, req, res, next) {
   const code = err.code || 'INTERNAL_SERVER_ERROR';
   const message = err.message || 'Unexpected server error';
 
-  if (status === 500) {
+  if (status >= 500) {
     const requestId = req.id || 'unknown';
     console.error(`[${requestId}] Unhandled error:`, err);
+    return res.status(status).json({
+      success: false,
+      message: 'Unexpected server error',
+      error: { code: 'INTERNAL_SERVER_ERROR' },
+    });
   }
 
   // Build the error body. `code` is always present. `details` (a field map)

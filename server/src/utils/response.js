@@ -24,3 +24,28 @@ export class HttpError extends Error {
     this.details = details;
   }
 }
+
+function decimalInteger(value) {
+  return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+}
+
+export function parsePagination(query) {
+  const page = query.page === undefined ? 1 : decimalInteger(query.page);
+  const limit = query.limit === undefined ? 10 : decimalInteger(query.limit);
+  const details = {};
+
+  if (!Number.isSafeInteger(page) || page < 1) {
+    details.page = 'Must be a positive integer';
+  }
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    details.limit = 'Must be an integer from 1 to 100';
+  }
+  if (!details.page && !details.limit && !Number.isSafeInteger((page - 1) * limit)) {
+    details.page = 'Page is outside the supported range';
+  }
+  if (Object.keys(details).length) {
+    throw new HttpError(400, 'Invalid pagination', 'VALIDATION_ERROR', { details });
+  }
+
+  return { page, limit };
+}

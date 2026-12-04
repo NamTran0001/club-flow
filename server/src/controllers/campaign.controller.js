@@ -1,11 +1,11 @@
+import { parsePagination } from '../utils/response.js';
 // Campaign controller (C1 public + C3/C4 executive management).
 import * as campaignService from '../services/campaign.service.js';
 
 export async function listCampaigns(req, res, next) {
   try {
     const viewerRole = req.user ? req.user.role : null;
-    const page = Math.max(1, Number.parseInt(req.query.page || '1', 10));
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit || '10', 10)));
+    const { page, limit } = parsePagination(req.query);
     const result = await campaignService.getPublicCampaigns({
       viewerRole,
       status: req.query.status,
