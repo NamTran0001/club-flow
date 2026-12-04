@@ -31,6 +31,28 @@ export async function upsertInterviewAssessment(
   try {
     await client.query('BEGIN');
 
+    const { rows: identity } = await client.query(
+      `SELECT i.application_id, a.campaign_id
+       FROM interviews AS i
+       JOIN applications AS a ON a.id = i.application_id
+       WHERE i.id = $1`,
+      [interviewId]
+    );
+    if (!identity.length) {
+      validate({ interview: null, campaignStatus: null, resultPublished: false });
+    }
+
+    // Campaign completion locks campaigns; result recording and publication
+    // lock applications, then interviews, then results. Keep that order here.
+    const { rows: campaigns } = await client.query(
+      'SELECT status FROM campaigns WHERE id = $1 FOR UPDATE',
+      [identity[0].campaign_id]
+    );
+    await client.query(
+      'SELECT id FROM applications WHERE id = $1 FOR UPDATE',
+      [identity[0].application_id]
+    );
+
     const { rows: interviews } = await client.query(
       `SELECT id, application_id, interviewer_id, status
        FROM interviews
@@ -39,8 +61,16 @@ export async function upsertInterviewAssessment(
       [interviewId]
     );
 
-    // Kiểm tra quyền và trạng thái COMPLETED trước khi ghi.
-    validate(interviews[0] ?? null);
+    const { rows: results } = await client.query(
+      'SELECT published FROM results WHERE application_id = $1 FOR UPDATE',
+      [identity[0].application_id]
+    );
+
+    validate({
+      interview: interviews[0] ?? null,
+      campaignStatus: campaigns[0]?.status ?? null,
+      resultPublished: results[0]?.published === true,
+    });
 
     const { rows: existing } = await client.query(
       'SELECT id FROM assessments WHERE interview_id = $1',

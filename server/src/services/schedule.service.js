@@ -139,6 +139,7 @@ export async function generateSchedule(campaignId, body) {
       assignments,
       availability,
       rooms,
+      otherReservations,
     }) => {
       if (!campaign) {
         throw httpError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
@@ -184,7 +185,13 @@ export async function generateSchedule(campaignId, body) {
       }
 
       const slotById = new Map(slots.map((slot) => [slot.id, slot]));
-      const booked = [];
+      const booked = otherReservations.map((reservation) => ({
+        at: reservation.start_time.getTime(),
+        endsAt: reservation.end_time.getTime(),
+        applicantId: null, // Applicant conflicts are campaign-scoped.
+        interviewerId: reservation.interviewer_id,
+        roomId: reservation.room_id,
+      }));
 
       // Schedule applicants with fewer choices first. A02 has only
       // slot_001; A01 can use slot_001 or slot_003.
@@ -558,7 +565,8 @@ export async function editScheduleEntry(
           startMs < other.end_time.getTime() &&
           other.start_time.getTime() < endMs &&
           (
-            other.applicant_id === workingEntry.applicant_id ||
+            (other.campaign_id === campaignId &&
+              other.applicant_id === workingEntry.applicant_id) ||
             other.interviewer_id === interviewerId ||
             other.room_id === roomId
           )
@@ -718,6 +726,7 @@ export async function confirmSchedule(campaignId) {
       assignments,
       availability,
       rooms,
+      otherReservations,
     }) => {
       if (!campaign) {
         throw httpError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
@@ -734,6 +743,7 @@ export async function confirmSchedule(campaignId) {
       const conflicts = new Set();
       const unassigned = new Set();
       const roomIds = new Set(rooms.map((room) => room.id));
+      const dateMatches = schedule?.date === campaign.interview_date;
 
       const windowStart = schedule
         ? Date.parse(
@@ -844,6 +854,17 @@ export async function confirmSchedule(campaignId) {
         }
       }
 
+      for (const interview of interviews) {
+        if (!interview.start_time || !interview.end_time) continue;
+        const reservation = otherReservations.find((other) =>
+          interview.start_time < other.end_time &&
+          other.start_time < interview.end_time &&
+          (interview.interviewer_id === other.interviewer_id ||
+            interview.room_id === other.room_id)
+        );
+        if (reservation) conflicts.add(applicationCode(interview.application_id));
+      }
+
       // Không cho một application chưa SHORTLISTED lọt vào lịch.
       for (const interview of interviews) {
         if (interview.application_status !== 'SHORTLISTED') {
@@ -857,6 +878,7 @@ export async function confirmSchedule(campaignId) {
       if (
         !campaignClosed ||
         !scheduleDraft ||
+        !dateMatches ||
         unreviewedApplications.length > 0 ||
         conflicts.size > 0 ||
         unassigned.size > 0
@@ -870,6 +892,7 @@ export async function confirmSchedule(campaignId) {
         error.details = {
           campaignId,
           campaignClosed,
+          dateMatches,
           unreviewedApplications: unreviewedApplications.sort(),
           conflicts: [...conflicts].sort(),
           unassigned: [...unassigned].sort(),

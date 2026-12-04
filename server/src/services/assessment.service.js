@@ -70,7 +70,7 @@ export async function saveAssessment(interviewId, user, body) {
   const result = await upsertInterviewAssessment(
     interviewId,
     { score, recommendation, comments },
-    (interview) => {
+    ({ interview, campaignStatus, resultPublished }) => {
       if (!interview) {
         fail(404, 'INTERVIEW_NOT_FOUND', 'Interview not found');
       }
@@ -91,6 +91,14 @@ export async function saveAssessment(interviewId, user, body) {
           409,
           'INTERVIEW_NOT_COMPLETED',
           'The interview has not been completed'
+        );
+      }
+
+      if (resultPublished || campaignStatus === 'COMPLETED') {
+        fail(
+          409,
+          'ASSESSMENT_LOCKED',
+          'Assessment cannot change after publication or campaign completion'
         );
       }
     }

@@ -1,5 +1,24 @@
 import { getPool } from '../config/database.js';
 
+// All schedule writers take this lock before reading reservations. It makes
+// checks and writes across different campaigns atomic with respect to each other.
+async function lockScheduleReservations(client) {
+  await client.query('SELECT pg_advisory_xact_lock($1::bigint)', ['734825190123']);
+}
+
+async function listOtherReservations(client, campaignId, start, end) {
+  const { rows } = await client.query(
+    `SELECT i.id, i.campaign_id, i.interviewer_id, i.room_id,
+            i.start_time, i.end_time
+     FROM interviews AS i
+     WHERE i.campaign_id <> $1
+       AND i.start_time IS NOT NULL AND i.end_time IS NOT NULL
+       AND i.start_time < $3 AND $2 < i.end_time`,
+    [campaignId, start, end]
+  );
+  return rows;
+}
+
 export async function findScheduleByCampaign(campaignId) {
   const { rows } = await getPool().query(
     `SELECT campaign_id,
@@ -41,6 +60,7 @@ export async function replaceDraftSchedule(campaignId, settings, buildEntries) {
 
   try {
     await client.query('BEGIN');
+    await lockScheduleReservations(client);
 
     const { rows: campaigns } = await client.query(
       `SELECT id, status,
@@ -95,6 +115,13 @@ export async function replaceDraftSchedule(campaignId, settings, buildEntries) {
       'SELECT id FROM rooms ORDER BY id'
     );
 
+    const otherReservations = await listOtherReservations(
+      client,
+      campaignId,
+      new Date(`${settings.date}T${settings.startTime}:00+07:00`),
+      new Date(`${settings.date}T${settings.endTime}:00+07:00`)
+    );
+
     // Business rules and assignment choices live in the service callback.
     const entries = buildEntries({
       campaign: campaigns[0] ?? null,
@@ -104,6 +131,7 @@ export async function replaceDraftSchedule(campaignId, settings, buildEntries) {
       assignments,
       availability,
       rooms,
+      otherReservations,
     });
 
     await client.query(
@@ -173,6 +201,7 @@ export async function updateDraftScheduleEntry(
 
   try {
     await client.query('BEGIN');
+    await lockScheduleReservations(client);
 
     // Lock in the same order as schedule generation.
     const { rows: campaigns } = await client.query(
@@ -245,8 +274,8 @@ export async function updateDraftScheduleEntry(
     );
 
     const currentEntryId = entries[0]?.id ?? entryId;
-    const { rows: otherEntries } = await client.query(
-      `SELECT i.id, i.interviewer_id, i.room_id,
+    const { rows: sameCampaignEntries } = await client.query(
+      `SELECT i.id, i.campaign_id, i.interviewer_id, i.room_id,
               i.start_time, i.end_time, a.applicant_id
        FROM interviews AS i
        JOIN applications AS a ON a.id = i.application_id
@@ -254,6 +283,16 @@ export async function updateDraftScheduleEntry(
          AND ($2::text IS NULL OR i.id <> $2)`,
       [campaignId, currentEntryId]
     );
+
+    const otherReservations = schedules[0]
+      ? await listOtherReservations(
+          client,
+          campaignId,
+          new Date(`${schedules[0].date}T${schedules[0].window_start}:00+07:00`),
+          new Date(`${schedules[0].date}T${schedules[0].window_end}:00+07:00`)
+        )
+      : [];
+    const otherEntries = [...sameCampaignEntries, ...otherReservations];
 
     // Validation must finish before the first write to interviews.
     const proposed = validateAndBuild({
@@ -318,13 +357,12 @@ export async function updateDraftScheduleEntry(
              ON other_application.id = other.application_id
            JOIN applications AS current_application
              ON current_application.id = current.application_id
-           WHERE other.campaign_id = current.campaign_id
-             AND other.id <> current.id
+           WHERE other.id <> current.id
              AND other.start_time < current.end_time
              AND current.start_time < other.end_time
              AND (
-               other_application.applicant_id =
-                 current_application.applicant_id
+               (other.campaign_id = current.campaign_id AND
+                other_application.applicant_id = current_application.applicant_id)
                OR other.interviewer_id = current.interviewer_id
                OR other.room_id = current.room_id
              )
@@ -389,9 +427,12 @@ export async function confirmCampaignSchedule(campaignId, validate) {
 
   try {
     await client.query('BEGIN');
+    await lockScheduleReservations(client);
 
     const { rows: campaigns } = await client.query(
-      'SELECT id, status FROM campaigns WHERE id = $1 FOR UPDATE',
+      `SELECT id, status,
+              TO_CHAR(interview_date, 'YYYY-MM-DD') AS interview_date
+       FROM campaigns WHERE id = $1 FOR UPDATE`,
       [campaignId]
     );
 
@@ -455,6 +496,15 @@ export async function confirmCampaignSchedule(campaignId, validate) {
       'SELECT id FROM rooms'
     );
 
+    const otherReservations = schedules[0]
+      ? await listOtherReservations(
+          client,
+          campaignId,
+          new Date(`${schedules[0].date}T${schedules[0].window_start}:00+07:00`),
+          new Date(`${schedules[0].date}T${schedules[0].window_end}:00+07:00`)
+        )
+      : [];
+
     // Service kiểm tra toàn bộ điều kiện trước khi đổi bất kỳ trạng thái nào.
     validate({
       campaign: campaigns[0] ?? null,
@@ -465,6 +515,7 @@ export async function confirmCampaignSchedule(campaignId, validate) {
       assignments,
       availability,
       rooms,
+      otherReservations,
     });
 
     await client.query(
