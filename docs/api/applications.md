@@ -377,6 +377,20 @@ Content-Type: application/json
   "success": true,
   "data": [
     {
+      "id": "application_002",
+      "applicationCode": "A02",
+      "campaignId": "campaign_001",
+      "campaignName": "Tuyển thành viên CLB Công nghệ thông tin 2026",
+      "positionId": "position_002",
+      "positionName": "Communications Officer",
+      "studentId": "24120101",
+      "fullName": "Nguyễn Minh Anh",
+      "email": "studenta@clubflow.test",
+      "status": "SHORTLISTED",
+      "submittedAt": "2026-10-18T09:20:00+07:00",
+      "interview": null
+    },
+    {
       "id": "application_001",
       "applicationCode": "A01",
       "campaignId": "campaign_001",
@@ -389,12 +403,35 @@ Content-Type: application/json
       "status": "SHORTLISTED",
       "submittedAt": "2026-10-18T09:15:00+07:00",
       "interview": null
+    },
+    {
+      "id": "application_100",
+      "applicationCode": "A100",
+      "campaignId": "campaign_002",
+      "campaignName": "Tuyển thành viên CLB Công nghệ thông tin 2025",
+      "positionId": "position_101",
+      "positionName": "Content Creator",
+      "studentId": "24120101",
+      "fullName": "Nguyễn Minh Anh",
+      "email": "studenta@clubflow.test",
+      "status": "SHORTLISTED",
+      "submittedAt": "2025-10-10T09:00:00+07:00",
+      "interview": {
+        "date": "2025-11-05",
+        "startTime": "2025-11-05T09:20:00+07:00",
+        "endTime": "2025-11-05T09:40:00+07:00",
+        "room": {
+          "id": "room_a",
+          "name": "Phòng A"
+        },
+        "status": "COMPLETED"
+      }
     }
   ],
   "pagination": {
     "page": 1,
     "limit": 10,
-    "totalItems": 2,
+    "totalItems": 3,
     "totalPages": 1
   }
 }

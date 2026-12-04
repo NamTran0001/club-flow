@@ -183,6 +183,7 @@ const SLOTS = [
   { id: 'slot_005', campaignId: 'campaign_001', startTime: '2026-11-05T10:20:00+07:00', endTime: '2026-11-05T10:40:00+07:00' },
   { id: 'slot_006', campaignId: 'campaign_001', startTime: '2026-11-05T10:40:00+07:00', endTime: '2026-11-05T11:00:00+07:00' },
   { id: 'slot_101', campaignId: 'campaign_002', startTime: '2025-11-05T09:00:00+07:00', endTime: '2025-11-05T09:20:00+07:00' },
+  { id: 'slot_100', campaignId: 'campaign_002', startTime: '2025-11-05T09:20:00+07:00', endTime: '2025-11-05T09:40:00+07:00' },
   { id: 'slot_900', campaignId: 'campaign_slots', startTime: '2026-12-20T09:00:00+07:00', endTime: '2026-12-20T09:20:00+07:00' },
 ];
 
@@ -340,6 +341,23 @@ const APPLICATIONS = [
     reviewedAt: '2025-10-21T09:00:00+07:00',
     availabilitySlotIds: ['slot_101'],
   },
+  {
+    id: 'application_100',
+    campaignId: 'campaign_002',
+    positionId: 'position_101',
+    applicantId: 'u-studentA',
+    studentId: '24120101',
+    fullName: 'Nguyễn Minh Anh',
+    email: 'studenta@clubflow.test',
+    phone: '0901234567',
+    cvFileName: 'A100-NguyenMinhAnh-CV.pdf',
+    motivationStatement: 'Em mong muốn tham gia câu lạc bộ.',
+    status: 'SHORTLISTED',
+    submittedAt: '2025-10-10T09:00:00+07:00',
+    internalNotes: 'Hồ sơ năm 2025.',
+    reviewedAt: '2025-10-21T09:00:00+07:00',
+    availabilitySlotIds: ['slot_100'],
+  },
 ];
 
 function nextId(prefix, existing) {
@@ -474,6 +492,55 @@ async function main() {
         ]
       );
     }
+    // Historical interview for the assessment and result API examples.
+    await client.query(
+      `INSERT INTO schedules
+       (campaign_id, interview_date, start_time, end_time, slot_duration, status)
+       VALUES ('campaign_002', '2025-11-05', '09:00', '09:40', 20, 'CONFIRMED')`
+    );
+
+    await client.query(
+      `INSERT INTO interviews
+       (id, campaign_id, application_id, interviewer_id, room_id,
+        start_time, end_time, status)
+       VALUES (
+         'interview_101', 'campaign_002', 'application_101', 'u-int-comms',
+         'room_a', '2025-11-05T09:00:00+07:00',
+         '2025-11-05T09:20:00+07:00', 'COMPLETED'
+       )`
+    );
+
+        // Published historical result for Student A's notification examples.
+    await client.query(
+      `INSERT INTO interviews
+       (id, campaign_id, application_id, interviewer_id, room_id,
+        start_time, end_time, status)
+       VALUES ('interview_100', 'campaign_002', 'application_100', 'u-int-comms',
+               'room_a', '2025-11-05T09:20:00+07:00',
+               '2025-11-05T09:40:00+07:00', 'COMPLETED')`
+    );
+
+    await client.query(
+      `INSERT INTO assessments
+       (id, interview_id, score, recommendation, comments, submitted_at)
+       VALUES ('assessment_100', 'interview_100', 5, 'PASS',
+               'Đáp ứng yêu cầu tuyển thành viên.', '2025-11-05T10:00:00+07:00')`
+    );
+
+    await client.query(
+      `INSERT INTO results
+       (application_id, status, published, decided_at, published_at)
+       VALUES ('application_100', 'PASS', TRUE,
+               '2025-11-06T09:00:00+07:00', '2025-11-06T10:00:00+07:00')`
+    );
+
+    await client.query(
+      `INSERT INTO notifications
+       (id, application_id, applicant_id, type, title, message, is_read, created_at)
+       VALUES ('notification_001', 'application_100', 'u-studentA', 'RESULT_PUBLISHED',
+               'Kết quả tuyển thành viên', 'Đơn A100 của bạn đã có kết quả: PASS.',
+               FALSE, '2025-11-06T10:00:00+07:00')`
+    );
 
     await client.query('COMMIT');
     console.log(`Seeded ${USERS.length} users, ${CAMPAIGNS.length} campaigns, ${SLOTS.length} slots, ${APPLICATIONS.length} applications.`);

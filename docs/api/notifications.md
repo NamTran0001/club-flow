@@ -68,9 +68,9 @@ Content-Type: application/json
       "id": "notification_001",
       "type": "RESULT_PUBLISHED",
       "title": "Kết quả tuyển thành viên",
-      "message": "Đơn A01 của bạn đã có kết quả: PASS.",
-      "applicationId": "application_001",
-      "createdAt": "2026-11-06T10:00:00+07:00",
+      "message": "Đơn A100 của bạn đã có kết quả: PASS.",
+      "applicationId": "application_100",
+      "createdAt": "2025-11-06T10:00:00+07:00",
       "read": false
     }
   ]
@@ -143,9 +143,9 @@ Content-Type: application/json
     "id": "notification_001",
     "type": "RESULT_PUBLISHED",
     "title": "Kết quả tuyển thành viên",
-    "message": "Đơn A01 của bạn đã có kết quả: PASS.",
-    "applicationId": "application_001",
-    "createdAt": "2026-11-06T10:00:00+07:00",
+    "message": "Đơn A100 của bạn đã có kết quả: PASS.",
+    "applicationId": "application_100",
+    "createdAt": "2025-11-06T10:00:00+07:00",
     "read": true
   }
 }

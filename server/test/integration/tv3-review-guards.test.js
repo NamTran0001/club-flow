@@ -40,17 +40,16 @@ async function generateDraft() {
 
 async function addExternalReservation() {
   await getPool().query(
-    `INSERT INTO schedules
-     (campaign_id, interview_date, start_time, end_time, slot_duration, status)
-     VALUES ('campaign_002', $1, '09:00', '09:20', 20, 'CONFIRMED')`,
+    `UPDATE schedules
+     SET interview_date = $1
+     WHERE campaign_id = 'campaign_002'`,
     [interviewDate]
   );
+
   await getPool().query(
-    `INSERT INTO interviews
-     (id, campaign_id, application_id, interviewer_id, room_id,
-      start_time, end_time, status)
-     VALUES ('interview_101', 'campaign_002', 'application_101',
-             'u-int-comms', 'room_a', $1, $2, 'CONFIRMED')`,
+    `UPDATE interviews
+     SET start_time = $1, end_time = $2, status = 'CONFIRMED'
+     WHERE id = 'interview_101' AND campaign_id = 'campaign_002'`,
     [startTime, endTime]
   );
 }

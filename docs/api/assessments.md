@@ -51,7 +51,41 @@ The assigned Interviewer and Executives may read an existing assessment.
 
 An assessment is available only after it has been submitted. If the interview is completed but no assessment has been submitted, the endpoint returns `404 ASSESSMENT_NOT_FOUND`.
 
-### Example
+### Example — create an assessment before reading it
+
+```http
+PUT /api/interviews/interview_101/assessment
+Authorization: Bearer {{token:int-comms}}
+Content-Type: application/json
+
+{
+  "score": 5,
+  "recommendation": "PASS",
+  "comments": "Rất phù hợp; nên chuyển sang vòng kết quả."
+}
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "success": true,
+  "message": "Assessment saved",
+  "data": {
+    "id": "assessment_001",
+    "interviewId": "interview_101",
+    "applicationId": "application_101",
+    "interviewerId": "u-int-comms",
+    "score": 5,
+    "recommendation": "PASS",
+    "comments": "Rất phù hợp; nên chuyển sang vòng kết quả.",
+    "submittedAt": "2026-11-05T09:30:00+07:00"
+  }
+}
+```
+
+### Example — read the saved assessment
 
 ```http
 GET /api/interviews/interview_101/assessment
@@ -67,11 +101,11 @@ Content-Type: application/json
   "data": {
     "id": "assessment_001",
     "interviewId": "interview_101",
-    "applicationId": "application_001",
-    "interviewerId": "u-int-content",
-    "score": 4,
+    "applicationId": "application_101",
+    "interviewerId": "u-int-comms",
+    "score": 5,
     "recommendation": "PASS",
-    "comments": "Giao tiếp tốt, hiểu rõ công việc của ban.",
+    "comments": "Rất phù hợp; nên chuyển sang vòng kết quả.",
     "submittedAt": "2026-11-05T09:30:00+07:00"
   }
 }
@@ -97,25 +131,7 @@ Content-Type: application/json
 }
 ```
 
-### Example — assessment not submitted yet
-
-```http
-GET /api/interviews/interview_001/assessment
-Authorization: Bearer {{token:exec}}
-```
-
-```http
-HTTP/1.1 404 Not Found
-Content-Type: application/json
-
-{
-  "success": false,
-  "message": "No assessment exists for this interview",
-  "error": {
-    "code": "ASSESSMENT_NOT_FOUND"
-  }
-}
-```
+See the [assessment checks after generating a draft](schedules.md#assessment-checks-after-generating-a-draft).
 
 ### Errors
 
@@ -142,39 +158,7 @@ The Interviewer must be assigned to the specified interview, and the interview m
 | `recommendation` | string | Yes | `PASS` or `FAIL`. |
 | `comments` | string | No | 0–1000 characters. |
 
-### Example — create an assessment
-
-```http
-PUT /api/interviews/interview_101/assessment
-Authorization: Bearer {{token:int-comms}}
-Content-Type: application/json
-
-{
-  "score": 5,
-  "recommendation": "PASS",
-  "comments": "Rất phù hợp; nên chuyển sang vòng kết quả."
-}
-```
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-
-{
-  "success": true,
-  "message": "Assessment saved",
-  "data": {
-    "id": "assessment_001",
-    "interviewId": "interview_101",
-    "applicationId": "application_001",
-    "interviewerId": "u-int-content",
-    "score": 5,
-    "recommendation": "PASS",
-    "comments": "Rất phù hợp; nên chuyển sang vòng kết quả.",
-    "submittedAt": "2026-11-05T09:30:00+07:00"
-  }
-}
-```
+See the [create example in Section 2](#example--create-an-assessment-before-reading-it).
 
 ### Example — replace an existing assessment
 
@@ -200,8 +184,8 @@ Content-Type: application/json
   "data": {
     "id": "assessment_001",
     "interviewId": "interview_101",
-    "applicationId": "application_001",
-    "interviewerId": "u-int-content",
+    "applicationId": "application_101",
+    "interviewerId": "u-int-comms",
     "score": 4,
     "recommendation": "PASS",
     "comments": "Bổ sung nhận xét sau khi rà soát lại buổi phỏng vấn.",
@@ -212,34 +196,7 @@ Content-Type: application/json
 
 The assessment ID remains unchanged when replacing an existing assessment. The `submittedAt` value is updated to the latest successful submission time.
 
-### Example — interview not completed
-
-A confirmed appointment cannot be assessed before the interview takes place.
-
-```http
-PUT /api/interviews/interview_001/assessment
-Authorization: Bearer {{token:int-content}}
-Content-Type: application/json
-
-{
-  "score": 5,
-  "recommendation": "PASS",
-  "comments": "Buổi phỏng vấn diễn ra tốt."
-}
-```
-
-```http
-HTTP/1.1 409 Conflict
-Content-Type: application/json
-
-{
-  "success": false,
-  "message": "The interview has not been completed",
-  "error": {
-    "code": "INTERVIEW_NOT_COMPLETED"
-  }
-}
-```
+See the [assessment checks after generating a draft](schedules.md#assessment-checks-after-generating-a-draft).
 
 ### Errors
 
@@ -261,3 +218,4 @@ Content-Type: application/json
 | 2026-11-25 | Replaced the ambiguous `ASSESSMENT_NOT_ALLOWED` error with `INTERVIEW_NOT_COMPLETED`. | Make the assessment eligibility rule explicit and consistent. |
 | 2026-11-25 | Clarified that replacing an assessment retains its ID and updates `submittedAt`. | Define predictable idempotent `PUT` behavior. |
 | 2026-11-29 | Separated completed (`interview_101`) and incomplete (`interview_001`) examples so `GET` (200/404) and `PUT` (200/409) do not contradict each other on a fresh mock. | Make `assessments.md` pass `contract-check.mjs`. |
+| 2026-12-04 | Create the assessment for the historical interview before reading it, then demonstrate replacement. | Run the examples in order against a fresh seed. |
