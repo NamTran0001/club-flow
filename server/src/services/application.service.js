@@ -19,6 +19,7 @@ import {
 import { findCampaignById, findPositionsByCampaign } from '../repositories/campaign.repository.js';
 import { findUserById } from '../repositories/user.repository.js';
 import { getPool } from '../config/database.js';
+import { getEffectiveApplicationTime } from '../config/application-clock.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -267,7 +268,12 @@ export async function submitApplication(applicantUser, fields, cvFile) {
   }
 
   // --- 5. Campaign must be OPEN ---
-  if (campaign.status !== 'OPEN') {
+    const effectiveTime = getEffectiveApplicationTime();
+  const startsAt = new Date(campaign.application_start_date).getTime();
+  const endsAt = new Date(campaign.application_end_date).getTime();
+  const isWithinApplicationPeriod = effectiveTime >= startsAt && effectiveTime <= endsAt;
+
+  if (campaign.status !== 'OPEN' || !isWithinApplicationPeriod) {
     const error = new Error('The campaign is not accepting applications');
     error.status = 409;
     error.code = 'CAMPAIGN_CLOSED';
