@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import app from './app.js';
 import { initDatabase, closeDatabase } from './config/database.js';
 import { getJwtSecret } from './utils/jwt.js';
+import { getEffectiveApplicationTime } from './config/application-clock.js';
 
 // Load server/.env (copy of .env.example) when present.
 dotenv.config();
@@ -13,6 +14,7 @@ dotenv.config();
 // S2: JWT_SECRET is required. The server refuses to start without it — no
 // insecure fallback such as process.env.JWT_SECRET || 'secret'.
 getJwtSecret();
+getEffectiveApplicationTime();
 
 const PORT = Number(process.env.PORT || 3001);
 const server = app.listen(PORT, '0.0.0.0', async () => {

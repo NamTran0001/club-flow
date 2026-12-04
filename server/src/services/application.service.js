@@ -19,6 +19,7 @@ import {
 import { findCampaignById, findPositionsByCampaign } from '../repositories/campaign.repository.js';
 import { findUserById } from '../repositories/user.repository.js';
 import { getPool } from '../config/database.js';
+import { getEffectiveApplicationTime } from '../config/application-clock.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -267,21 +268,10 @@ export async function submitApplication(applicantUser, fields, cvFile) {
   }
 
   // --- 5. Campaign must be OPEN ---
-    // The demo can pin a calendar day in Vietnam. Otherwise use the request time.
+    const effectiveTime = getEffectiveApplicationTime();
   const startsAt = new Date(campaign.application_start_date).getTime();
   const endsAt = new Date(campaign.application_end_date).getTime();
-  const demoDay = process.env.APP_TODAY?.trim();
-  const now = Date.now();
-
-  const dayStart = demoDay
-    ? Date.parse(`${demoDay}T00:00:00+07:00`)
-    : now;
-
-  const dayEnd = demoDay
-    ? dayStart + 24 * 60 * 60 * 1000 - 1
-    : now;
-
-  const isWithinApplicationPeriod = dayEnd >= startsAt && dayStart <= endsAt;
+  const isWithinApplicationPeriod = effectiveTime >= startsAt && effectiveTime <= endsAt;
 
   if (campaign.status !== 'OPEN' || !isWithinApplicationPeriod) {
     const error = new Error('The campaign is not accepting applications');

@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert';
-import { describe, it, after } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import app from '../../src/app.js';
-import { initDatabase, closeDatabase } from '../../src/config/database.js';
+import { initDatabase, getPool, closeDatabase } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import jwt from 'jsonwebtoken';
 
@@ -105,7 +105,19 @@ function guarded(fn) {
 }
 
 describe('Integration (guarded by DATABASE_URL)', () => {
+  const previousToday = process.env.APP_TODAY;
+
+  before(() => {
+    process.env.APP_TODAY = '2026-10-20';
+  });
+
   after(async () => {
+    if (previousToday === undefined) {
+      delete process.env.APP_TODAY;
+    } else {
+      process.env.APP_TODAY = previousToday;
+    }
+
     if (server) {
       await new Promise((resolve, reject) => {
         server.close((error) => error ? reject(error) : resolve());
@@ -274,6 +286,57 @@ describe('Integration (guarded by DATABASE_URL)', () => {
       }
     }));
   }
+
+  for (const { label, startsAt, endsAt } of [
+    { label: 'before a same-day opening', startsAt: '13:00:00', endsAt: '18:00:00' },
+    { label: 'after a same-day closing', startsAt: '08:00:00', endsAt: '11:00:00' },
+  ]) {
+    it(`R2 rejects the pinned instant ${label}`, guarded(async () => {
+      await ensureInitialized();
+
+      const pool = getPool();
+      const { rows: [original] } = await pool.query(
+        'SELECT application_start_date, application_end_date FROM campaigns WHERE id = $1',
+        [baseFields.campaignId],
+      );
+      const updateWindow = (start, end) => pool.query(
+        'UPDATE campaigns SET application_start_date = $1, application_end_date = $2 WHERE id = $3',
+        [start, end, baseFields.campaignId],
+      );
+
+      try {
+        await updateWindow(
+          `2026-10-20T${startsAt}+07:00`,
+          `2026-10-20T${endsAt}+07:00`,
+        );
+        const cv = new Blob([makePdfBuffer()], { type: 'application/pdf' });
+        const r = await request('POST', '/api/applications', formWith(baseFields, cv), studentAToken, true);
+        assert.equal(r.status, 409, JSON.stringify(r.body));
+        assert.equal(r.body.error.code, 'CAMPAIGN_CLOSED');
+      } finally {
+        await updateWindow(original.application_start_date, original.application_end_date);
+      }
+    }));
+  }
+
+  for (const invalidDate of ['2026/10/20', '2026-02-30']) {
+    it(`reports invalid APP_TODAY configuration (${invalidDate}) as a server error`, guarded(async () => {
+      await ensureInitialized();
+
+      const previousToday = process.env.APP_TODAY;
+      process.env.APP_TODAY = invalidDate;
+
+      try {
+        const cv = new Blob([makePdfBuffer()], { type: 'application/pdf' });
+        const r = await request('POST', '/api/applications', formWith(baseFields, cv), studentAToken, true);
+        assert.equal(r.status, 500, JSON.stringify(r.body));
+        assert.equal(r.body.error.code, 'INTERNAL_SERVER_ERROR');
+      } finally {
+        process.env.APP_TODAY = previousToday;
+      }
+    }));
+  }
+
   it('submits an application successfully with a PDF CV', guarded(async () => {
     await ensureInitialized();
     const bytes = Buffer.alloc(5 * 1024 * 1024, 32);
