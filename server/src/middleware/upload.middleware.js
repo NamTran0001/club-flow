@@ -12,7 +12,8 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 export const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: MAX_FILE_SIZE,
+    // The multipart parser rejects files that reach its limit.
+    fileSize: MAX_FILE_SIZE + 1,
     files: 1,
   },
   fileFilter: (req, file, cb) => {

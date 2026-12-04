@@ -105,6 +105,15 @@ function guarded(fn) {
 }
 
 describe('Integration (guarded by DATABASE_URL)', () => {
+  after(async () => {
+    if (server) {
+      await new Promise((resolve, reject) => {
+        server.close((error) => error ? reject(error) : resolve());
+      });
+    }
+    await closeDatabase();
+  });
+
   // ---------- C2 Authentication ----------
   it('login success returns JWT accessToken and sanitized user', guarded(async () => {
     const r = await request('POST', '/api/auth/login', { email: 'exec@clubflow.test', password: 'exec-demo' });
@@ -235,12 +244,26 @@ describe('Integration (guarded by DATABASE_URL)', () => {
   };
 
   it('submits an application successfully with a PDF CV', guarded(async () => {
-    const r = await request('POST', '/api/applications', formWith(baseFields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
+    await ensureInitialized();
+    const bytes = Buffer.alloc(5 * 1024 * 1024, 32);
+    makePdfBuffer().copy(bytes);
+    const cv = new Blob([bytes], { type: 'application/pdf' });
+    const r = await request('POST', '/api/applications', formWith(baseFields, cv), studentAToken, true);
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     assert.strictEqual(r.body.success, true);
     assert.ok(r.body.data.id);
     assert.strictEqual(r.body.data.status, 'PENDING');
     assert.strictEqual(r.body.data.applicantId, 'u-studentA');
+  }));
+
+  it('R2 rejects invalid applicant fields with field-level errors', guarded(async () => {
+    await ensureInitialized();
+    const fields = { ...baseFields, studentId: '1', email: 'invalid-email', phone: '1' };
+    const cv = new Blob([makePdfBuffer()], { type: 'application/pdf' });
+    const r = await request('POST', '/api/applications', formWith(fields, cv), studentAToken, true);
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(r.body.error.code, 'VALIDATION_ERROR');
+    assert.deepEqual(Object.keys(r.body.error.details).sort(), ['email', 'phone', 'studentId']);
   }));
 
   it('R3 second application for the same position returns 409', guarded(async () => {
@@ -259,6 +282,7 @@ describe('Integration (guarded by DATABASE_URL)', () => {
   }));
 
   it('S5 oversized CV (5 MB + 1 byte) is refused', guarded(async () => {
+    await ensureInitialized();
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     const r = await request('POST', '/api/applications', formWith(baseFields, new Blob([big], { type: 'application/pdf' })), studentAToken, true);
     assert.ok(r.status === 413 || r.status === 400, `expected 413/400 got ${r.status}: ${JSON.stringify(r.body)}`);

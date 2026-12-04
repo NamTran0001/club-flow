@@ -180,11 +180,26 @@ export async function submitApplication(applicantUser, fields, cvFile) {
 
   // --- 1. Required fields ---
   const details = {};
-  const required = ['campaignId', 'positionId', 'studentId', 'fullName', 'email', 'phone', 'motivationStatement', 'availabilitySlotIdsRaw'];
-  for (const key of required) {
-    const value = fields[key];
-    const missing = value === undefined || value === null || value === '';
-    if (missing) details[key] = 'This field is required';
+  const requiredFields = {
+    campaignId, positionId, studentId, fullName, email, phone,
+    motivationStatement, availabilitySlotIds: availabilitySlotIdsRaw,
+  };
+  for (const [key, value] of Object.entries(requiredFields)) {
+    if (typeof value !== 'string' || !value.trim()) {
+      details[key] = 'A non-empty string is required';
+    }
+  }
+  if (!details.studentId && (studentId.trim().length < 4 || studentId.trim().length > 20)) {
+    details.studentId = 'Must be 4–20 characters';
+  }
+  if (!details.fullName && fullName.trim().length > 150) {
+    details.fullName = 'Must be at most 150 characters';
+  }
+  if (!details.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    details.email = 'Must be a valid email address';
+  }
+  if (!details.phone && (phone.trim().length < 8 || phone.trim().length > 20)) {
+    details.phone = 'Must be 8–20 characters';
   }
   if (!cvFile) details.cv = 'This field is required';
   if (Object.keys(details).length) {
