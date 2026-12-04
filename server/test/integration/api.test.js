@@ -274,7 +274,6 @@ describe('Integration (guarded by DATABASE_URL)', () => {
       }
     }));
   }
-  
   it('submits an application successfully with a PDF CV', guarded(async () => {
     await ensureInitialized();
     const bytes = Buffer.alloc(5 * 1024 * 1024, 32);
