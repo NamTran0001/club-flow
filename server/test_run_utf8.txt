@@ -1,0 +1,39 @@
+
+> clubflow-server@1.0.0 test
+> node --test test/**/*.test.js
+
+✔ test\integration\api.test.js (554.2245ms)
+▶ Application service pure helpers (C5, S5)
+  ✔ derives application codes from ids (1.2549ms)
+  ✔ counts words in a motivation statement (0.4278ms)
+  ✔ identifies real PDFs by magic bytes, not name or MIME (0.3906ms)
+  ✔ generates safe storage names with no path traversal (0.7944ms)
+✔ Application service pure helpers (C5, S5) (4.7244ms)
+▶ JWT utility (S2: no secret in code; sign/verify)
+  ✔ getJwtSecret throws when JWT_SECRET is missing (1.6728ms)
+  ✔ signs a token with sub and role claims and an expiration <= 24h (3.8823ms)
+  ✔ verifies a valid token (2.1798ms)
+  ✔ rejects a token signed with a different secret (0.9446ms)
+  ✔ rejects an alg:none token (0.3423ms)
+  ✔ rejects a tampered payload (0.9917ms)
+  ✔ rejects an expired token (1.1843ms)
+  ✔ decodeTokenUnsafe does not verify signature (0.7853ms)
+✔ JWT utility (S2: no secret in code; sign/verify) (13.8795ms)
+▶ Password hashing (S2: no plaintext passwords)
+  ✔ hashes a password and never stores it as plaintext (76.7747ms)
+  ✔ verifies a correct password (133.2457ms)
+  ✔ rejects a wrong password (137.2389ms)
+✔ Password hashing (S2: no plaintext passwords) (348.8616ms)
+▶ Role-based authorization middleware
+  ✔ calls next when the user has an allowed role (1.1239ms)
+  ✔ returns 403 when the role is insufficient (0.5234ms)
+  ✔ returns 401 when there is no authenticated user (1.5486ms)
+✔ Role-based authorization middleware (4.8863ms)
+ℹ tests 19
+ℹ suites 4
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 682.872

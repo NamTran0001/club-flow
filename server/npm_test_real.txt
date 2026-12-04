@@ -1,0 +1,4 @@
+
+> clubflow-server@1.0.0 test
+> node --test test/**/*.test.js
+
