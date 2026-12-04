@@ -353,11 +353,16 @@ function nextId(prefix, existing) {
 
 async function clearTables(client) {
   // Dependency-safe delete order.
+  await client.query('DELETE FROM interviews');
+  await client.query('DELETE FROM schedules');
+  await client.query('DELETE FROM interviewer_availability');
+  await client.query('DELETE FROM interviewer_positions');
   await client.query('DELETE FROM applications');
   await client.query('DELETE FROM slots');
   await client.query('DELETE FROM positions');
   await client.query('DELETE FROM campaigns');
   await client.query('DELETE FROM users');
+  await client.query('DELETE FROM rooms');
 }
 
 async function main() {
@@ -368,7 +373,7 @@ async function main() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-
+    await client.query('SELECT pg_advisory_xact_lock(20261207)');
     await clearTables(client);
 
     // Users
@@ -378,6 +383,18 @@ async function main() {
         `INSERT INTO users (id, email, password_hash, full_name, role, student_id, is_active)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [u.id, u.email, passwordHash, u.fullName, u.role, u.studentId, true]
+      );
+    }
+
+    // Demo interview rooms.
+    for (const room of [
+      { id: 'room_a', name: 'Phòng A', location: 'Tầng 2 (Media Lab)' },
+      { id: 'room_b', name: 'Phòng B', location: 'Tầng 2 (Phòng họp)' },
+      { id: 'room_c', name: 'Phòng C', location: 'Tầng 3 (Phòng Kỹ thuật)' },
+    ]) {
+      await client.query(
+        'INSERT INTO rooms (id, name, location) VALUES ($1, $2, $3)',
+        [room.id, room.name, room.location]
       );
     }
 
@@ -400,6 +417,42 @@ async function main() {
       await client.query(
         `INSERT INTO slots (id, campaign_id, start_time, end_time) VALUES ($1, $2, $3, $4)`,
         [s.id, s.campaignId, s.startTime, s.endTime]
+      );
+    }
+
+    // Demo interviewer assignments.
+    for (const [interviewerId, campaignId, positionId] of [
+      ['u-int-content', 'campaign_001', 'position_001'],
+      ['u-int-comms', 'campaign_001', 'position_002'],
+      ['u-int-tech', 'campaign_001', 'position_003'],
+      ['u-int-comms', 'campaign_002', 'position_101'],
+    ]) {
+      await client.query(
+        `INSERT INTO interviewer_positions
+        (interviewer_id, campaign_id, position_id)
+        VALUES ($1, $2, $3)`,
+        [interviewerId, campaignId, positionId]
+      );
+    }
+
+    // Demo availability. Times include the Vietnam timezone offset.
+    for (const [id, interviewerId, campaignId, startTime, endTime] of [
+      ['availability_001', 'u-int-content', 'campaign_001',
+        '2026-11-05T09:00:00+07:00', '2026-11-05T11:00:00+07:00'],
+      ['availability_002', 'u-int-content', 'campaign_001',
+        '2026-11-05T11:20:00+07:00', '2026-11-05T12:00:00+07:00'],
+      ['availability_011', 'u-int-comms', 'campaign_001',
+        '2026-11-05T09:00:00+07:00', '2026-11-05T11:00:00+07:00'],
+      ['availability_012', 'u-int-comms', 'campaign_002',
+        '2025-11-05T09:00:00+07:00', '2025-11-05T11:00:00+07:00'],
+      ['availability_022', 'u-int-tech', 'campaign_001',
+        '2026-11-05T10:00:00+07:00', '2026-11-05T10:20:00+07:00'],
+    ]) {
+      await client.query(
+        `INSERT INTO interviewer_availability
+        (id, interviewer_id, campaign_id, start_time, end_time, is_available)
+        VALUES ($1, $2, $3, $4, $5, TRUE)`,
+        [id, interviewerId, campaignId, startTime, endTime]
       );
     }
 
