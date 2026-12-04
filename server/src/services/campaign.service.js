@@ -18,6 +18,7 @@ import {
 } from '../repositories/campaign.repository.js';
 
 const PUBLIC_STATUSES = ['OPEN', 'CONFIRMED'];
+const VALID_STATUSES = ['DRAFT', 'OPEN', 'CLOSED', 'CONFIRMED', 'COMPLETED'];
 const LOCKED_STATUSES = ['CONFIRMED', 'COMPLETED'];
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -115,6 +116,12 @@ function validateDateOrder(startStr, endStr, interviewDateStr, details) {
 }
 
 export async function getPublicCampaigns({ viewerRole, status, page, limit }) {
+  if (status && !VALID_STATUSES.includes(status)) {
+    throw makeError(400, 'VALIDATION_ERROR', 'Invalid status filter', {
+      status: 'Must be DRAFT, OPEN, CLOSED, CONFIRMED or COMPLETED',
+    });
+  }
+
   const publicOnly = viewerRole !== 'EXECUTIVE';
   if (publicOnly && status && !PUBLIC_STATUSES.includes(status)) {
     return { items: [], pagination: { page, limit, totalItems: 0, totalPages: 0 } };

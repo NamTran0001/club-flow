@@ -148,11 +148,54 @@ export async function updateCampaignById(id, fields) {
   sets.push('updated_at = NOW()');
   values.push(id);
 
-  const { rows } = await getPool().query(
-    `UPDATE campaigns SET ${sets.join(', ')} WHERE id = $${i} RETURNING ${CAMPAIGN_COLUMNS}`,
-    values
-  );
-  return rows[0] || null;
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    // Schedule generation locks the campaign first as well. Read the schedule
+    // only after acquiring this row lock so a concurrent generation is visible.
+    const { rows: current } = await client.query(
+      `SELECT status, TO_CHAR(interview_date, 'YYYY-MM-DD') AS interview_date
+       FROM campaigns WHERE id = $1 FOR UPDATE`,
+      [id]
+    );
+    if (!current.length) {
+      await client.query('COMMIT');
+      return null;
+    }
+    if (['CONFIRMED', 'COMPLETED'].includes(current[0].status)) {
+      const error = new Error('Confirmed campaign cannot be modified');
+      error.status = 409;
+      error.code = 'CAMPAIGN_LOCKED';
+      throw error;
+    }
+    if (
+      fields.interviewDate !== undefined &&
+      fields.interviewDate !== current[0].interview_date
+    ) {
+      const { rowCount } = await client.query(
+        'SELECT 1 FROM schedules WHERE campaign_id = $1 LIMIT 1',
+        [id]
+      );
+      if (rowCount) {
+        const error = new Error('Interview date cannot change while a schedule exists');
+        error.status = 409;
+        error.code = 'CAMPAIGN_LOCKED';
+        throw error;
+      }
+    }
+
+    const { rows } = await client.query(
+      `UPDATE campaigns SET ${sets.join(', ')} WHERE id = $${i} RETURNING ${CAMPAIGN_COLUMNS}`,
+      values
+    );
+    await client.query('COMMIT');
+    return rows[0] || null;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function findPositionsByCampaign(campaignId) {

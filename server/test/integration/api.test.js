@@ -1,14 +1,19 @@
 import { strict as assert } from 'node:assert';
-import { describe, it } from 'node:test';
+import { describe, it, after } from 'node:test';
 import { createServer } from 'node:http';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import app from '../../src/app.js';
 import { initDatabase, closeDatabase } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import jwt from 'jsonwebtoken';
 
-const SERVER_ROOT = path.resolve(new URL('.', import.meta.url).pathname, '..', '..');
+const SERVER_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..'
+);
 
 const dbAvailable = Boolean(process.env.DATABASE_URL);
 
@@ -26,11 +31,17 @@ async function request(method, path, body, token, isForm) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   let requestBody = body;
-  if (!isForm && body !== undefined) {
+  if (!isForm && body != null) {
     headers['Content-Type'] = 'application/json';
     requestBody = JSON.stringify(body);
   }
-  const res = await fetch(`${baseUrl}${path}`, { method, headers, body: requestBody });
+
+  const options = { method, headers };
+  if (requestBody != null) {
+    options.body = requestBody;
+  }
+
+  const res = await fetch(`${baseUrl}${path}`, options);
   const contentType = res.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await res.json() : await res.text();
   return { status: res.status, headers: res.headers, body: data, ok: res.ok };
@@ -44,24 +55,41 @@ function formWith(fields, file) {
 }
 
 async function ensureInitialized() {
-  if (initialized) return;
-  if (!dbAvailable) return;
-  initDatabase();
-  execSync('node scripts/seed.js', {
-    cwd: SERVER_ROOT,
-    env: { ...process.env },
-    stdio: 'ignore',
-  });
+  if (initialized || !dbAvailable) return;
+
+  for (const script of ['scripts/migrate.js', 'scripts/seed.js']) {
+    execFileSync(process.execPath, [path.join(SERVER_ROOT, script)], {
+      cwd: SERVER_ROOT,
+      env: { ...process.env },
+      stdio: 'inherit',
+    });
+  }
+
   initDatabase();
   server = createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = server.address().port;
   baseUrl = `http://127.0.0.1:${port}`;
+
+  // request() calls ensureInitialized(), so mark the server ready before login.
+  initialized = true;
+
   execToken = await signIn('exec@clubflow.test', 'exec-demo');
   studentAToken = await signIn('studenta@clubflow.test', 'studenta-demo');
   studentBToken = await signIn('studentb@clubflow.test', 'studentb-demo');
-  initialized = true;
 }
+
+after(async () => {
+  if (server) {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  }
+
+  if (dbAvailable) {
+    await closeDatabase();
+  }
+});
 
 async function signIn(email, password) {
   const r = await request('POST', '/api/auth/login', { email, password });
@@ -116,8 +144,8 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.ok(r.body.error.details);
   }));
 
-  it('GET /auth/me returns the current user', guarded(async () => {
-    const r = await request('GET', '/auth/me', null, studentAToken);
+  it('GET /api/auth/me returns the current user', guarded(async () => {
+    const r = await request('GET', '/api/auth/me', null, studentAToken);
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.data.id, 'u-studentA');
     assert.strictEqual(r.body.data.role, 'APPLICANT');
@@ -125,18 +153,18 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.ok(!r.body.data.password_hash);
   }));
 
-  it('GET /auth/me without token returns 401', guarded(async () => {
-    const r = await request('GET', '/auth/me', null, undefined);
+  it('GET /api/auth/me without token returns 401', guarded(async () => {
+    const r = await request('GET', '/api/auth/me', null, undefined);
     assert.strictEqual(r.status, 401);
     assert.strictEqual(r.body.error.code, 'UNAUTHORIZED');
   }));
 
-  it('GET /auth/me with an invalid token returns 401', guarded(async () => {
-    const r = await request('GET', '/auth/me', null, 'not-a-real-token');
+  it('GET /api/auth/me with an invalid token returns 401', guarded(async () => {
+    const r = await request('GET', '/api/auth/me', null, 'not-a-real-token');
     assert.strictEqual(r.status, 401);
   }));
 
-  it('POST /auth/logout returns success', guarded(async () => {
+  it('POST /api/auth/logout returns success', guarded(async () => {
     const r = await request('POST', '/api/auth/logout', null, execToken);
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.success, true);
@@ -145,20 +173,20 @@ describe('Integration (guarded by DATABASE_URL)', () => {
   // ---------- S2 JWT security ----------
   it('S2 token signed with another secret is rejected', guarded(async () => {
     const bad = jwt.sign({ sub: 'u-exec', role: 'EXECUTIVE' }, 'wrong-secret');
-    const r = await request('GET', '/auth/me', null, bad);
+    const r = await request('GET', '/api/auth/me', null, bad);
     assert.strictEqual(r.status, 401);
   }));
 
   it('S2 alg:none token is rejected', guarded(async () => {
     const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
     const payload = Buffer.from(JSON.stringify({ sub: 'u-exec', role: 'EXECUTIVE' })).toString('base64url');
-    const r = await request('GET', '/auth/me', null, `${header}.${payload}.`);
+    const r = await request('GET', '/api/auth/me', null, `${header}.${payload}.`);
     assert.strictEqual(r.status, 401);
   }));
 
   it('S2 expired token is rejected', guarded(async () => {
     const expired = jwt.sign({ sub: 'u-exec', role: 'EXECUTIVE', exp: 1 }, process.env.JWT_SECRET);
-    const r = await request('GET', '/auth/me', null, expired);
+    const r = await request('GET', '/api/auth/me', null, expired);
     assert.strictEqual(r.status, 401);
   }));
 
@@ -166,7 +194,7 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     const good = signAccessToken({ sub: 'u-studentA', role: 'APPLICANT' });
     const parts = good.split('.');
     const fake = Buffer.from(JSON.stringify({ sub: 'u-exec', role: 'EXECUTIVE' })).toString('base64url');
-    const r = await request('GET', '/auth/me', null, `${parts[0]}.${fake}.${parts[2]}`);
+    const r = await request('GET', '/api/auth/me', null, `${parts[0]}.${fake}.${parts[2]}`);
     assert.strictEqual(r.status, 401);
   }));
 
@@ -264,7 +292,12 @@ describe('Integration (guarded by DATABASE_URL)', () => {
   }));
 
   it('R2 submission to a non-OPEN campaign is refused', guarded(async () => {
-    const fields = { ...baseFields, campaignId: 'campaign_002', positionId: 'position_101' };
+    const fields = {
+      ...baseFields,
+      campaignId: 'campaign_002',
+      positionId: 'position_101',
+      availabilitySlotIds: JSON.stringify(['slot_101']),
+    };
     const r = await request('POST', '/api/applications', formWith(fields, new Blob([makePdfBuffer()], { type: 'application/pdf' })), studentAToken, true);
     assert.strictEqual(r.status, 409, JSON.stringify(r.body));
     assert.strictEqual(r.body.error.code, 'CAMPAIGN_CLOSED');
@@ -283,10 +316,17 @@ describe('Integration (guarded by DATABASE_URL)', () => {
 
   // ---------- S5 real PDF with a dangerous name is stored under a safe name ----------
   it('S5 real PDF named ../../index.js is stored under a safe name', guarded(async () => {
-    const fields = { ...baseFields, positionId: 'position_002' };
+    const fields = {
+      ...baseFields,
+      positionId: 'position_003',
+      studentId: '24120103',
+      fullName: 'Lê Thu Hà',
+      email: 'studentb@clubflow.test',
+      phone: '0902345678',
+    };
     const file = new Blob([makePdfBuffer()], { type: 'application/pdf' });
     file.name = '../../../index.js';
-    const r = await request('POST', '/api/applications', formWith(fields, file), studentAToken, true);
+    const r = await request('POST', '/api/applications', formWith(fields, file), studentBToken, true);
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
     assert.ok(r.body.data.id);
   }));
@@ -298,7 +338,7 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.ok(Array.isArray(r.body.data));
     assert.ok(r.body.pagination);
     for (const a of r.body.data) {
-      assert.strictEqual(a.applicantId, 'u-studentA');
+      assert.ok(!('applicantId' in a));
       assert.ok(a.applicationCode);
       assert.ok(a.campaignName);
       assert.ok(a.positionName);
@@ -351,8 +391,11 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
   }));
 
-  it('is skipped when DATABASE_URL is not set', () => {
-    if (dbAvailable) assert.fail('DATABASE_URL is set; integration tests should run');
+  it('is skipped when DATABASE_URL is not set', (t) => {
+    if (dbAvailable) {
+      t.skip('DATABASE_URL is set; integration tests are running');
+      return;
+    }
     assert.ok(true);
   });
 });

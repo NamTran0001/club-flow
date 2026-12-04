@@ -4,8 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import app from '../../src/app.js';
-import { initDatabase, closeDatabase } from '../../src/config/database.js';
-
+import { initDatabase, getPool, closeDatabase } from '../../src/config/database.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_ROOT = path.resolve(HERE, '../..');
 
@@ -232,5 +231,69 @@ describe('Executive — Campaign, Positions & Slots (C3, R1, R7, S4)', () => {
     });
     assert.equal(res.status, 200);
     assert.equal(res.json?.data?.status, 'CLOSED');
+  });
+    it('deletes interviewer assignments with a position that has no applications', async () => {
+    const created = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: 'Test deleting assigned position',
+        clubName: 'ClubFlow',
+        description: 'Integration test',
+        applicationStartDate: '2026-12-01T00:00:00+07:00',
+        applicationEndDate: '2026-12-15T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        instructions: 'Integration test',
+        positions: [{
+          name: 'Test position',
+          department: 'Technical',
+          quota: 1,
+          description: 'Integration test',
+          requirements: 'Integration test',
+        }],
+      },
+    });
+
+    assert.equal(created.status, 201, created.text);
+    const campaignId = created.json.data.id;
+    const positionId = created.json.data.positions[0].id;
+
+    const assigned = await api(
+      'PUT',
+      '/api/interviewers/u-int-tech/positions',
+      {
+        token: execToken,
+        body: { campaignId, positionIds: [positionId] },
+      }
+    );
+    assert.equal(assigned.status, 200, assigned.text);
+
+    const removed = await api(
+      'DELETE',
+      `/api/campaigns/${campaignId}/positions/${positionId}`,
+      { token: execToken }
+    );
+    assert.equal(removed.status, 200, removed.text);
+
+    const { rows } = await getPool().query(
+      `SELECT COUNT(*)::int AS count
+       FROM interviewer_positions
+       WHERE position_id = $1`,
+      [positionId]
+    );
+    assert.equal(rows[0].count, 0);
+  });
+    it('refuses to delete a position that has applications without exposing SQL', async () => {
+    const removed = await api(
+      'DELETE',
+      '/api/campaigns/campaign_001/positions/position_001',
+      { token: execToken }
+    );
+
+    assert.equal(removed.status, 409, removed.text);
+    assert.equal(removed.json.error.code, 'POSITION_HAS_APPLICATIONS');
+    assert.doesNotMatch(
+      removed.text,
+      /foreign.key|violates|interviewer_positions|SQLSTATE/i
+    );
   });
 });
