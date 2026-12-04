@@ -145,7 +145,48 @@ Content-Type: application/json
 Returns the current draft or confirmed schedule, including all shortlisted
 applications and their assignment statuses.
 
-### Example
+### Generate a draft before reading it
+
+```http
+POST /api/campaigns/campaign_001/schedule/generate
+Authorization: Bearer {{token:exec}}
+Content-Type: application/json
+
+{
+  "date": "2026-11-05",
+  "startTime": "09:00",
+  "endTime": "12:00",
+  "slotDuration": 20
+}
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "success": true,
+  "message": "Draft schedule generated",
+  "data": {
+    "campaignId": "campaign_001",
+    "date": "2026-11-05",
+    "startTime": "09:00",
+    "endTime": "12:00",
+    "slotDuration": 20,
+    "status": "DRAFT",
+    "summary": {
+      "total": 5,
+      "proposed": 4,
+      "conflict": 0,
+      "unassigned": 1,
+      "confirmed": 0,
+      "completed": 0
+    }
+  }
+}
+```
+
+### Read the generated draft
 
 ```http
 GET /api/campaigns/campaign_001/schedule
@@ -300,6 +341,53 @@ The conflict between `interview_001` and `interview_002` has been resolved by
 moving `interview_001` to 09:40–10:00 (within A01's availability slot_003).
 All remaining entries do not overlap their respective applicants, interviewers or rooms.
 
+### Assessment checks after generating a draft
+
+The assigned Interviewer cannot submit an assessment while the interview is still a draft entry.
+
+```http
+GET /api/interviews/interview_001/assessment
+Authorization: Bearer {{token:exec}}
+```
+
+```http
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+
+{
+  "success": false,
+  "message": "No assessment exists for this interview",
+  "error": {
+    "code": "ASSESSMENT_NOT_FOUND"
+  }
+}
+```
+
+```http
+PUT /api/interviews/interview_001/assessment
+Authorization: Bearer {{token:int-content}}
+Content-Type: application/json
+
+{
+  "score": 5,
+  "recommendation": "PASS",
+  "comments": "Buổi phỏng vấn diễn ra tốt."
+}
+```
+
+```http
+HTTP/1.1 409 Conflict
+Content-Type: application/json
+
+{
+  "success": false,
+  "message": "The interview has not been completed",
+  "error": {
+    "code": "INTERVIEW_NOT_COMPLETED"
+  }
+}
+```
+
 ### Errors
 
 | Status | Code | When |
@@ -335,46 +423,7 @@ The generator must create at most one interview entry per shortlisted
 application. If a draft already exists, regeneration replaces its draft
 assignments rather than creating duplicate entries.
 
-### Example
-
-```http
-POST /api/campaigns/campaign_001/schedule/generate
-Authorization: Bearer {{token:exec}}
-Content-Type: application/json
-
-{
-  "date": "2026-11-05",
-  "startTime": "09:00",
-  "endTime": "12:00",
-  "slotDuration": 20
-}
-```
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-
-{
-  "success": true,
-  "message": "Draft schedule generated",
-  "data": {
-    "campaignId": "campaign_001",
-    "date": "2026-11-05",
-    "startTime": "09:00",
-    "endTime": "12:00",
-    "slotDuration": 20,
-    "status": "DRAFT",
-    "summary": {
-      "total": 5,
-      "proposed": 4,
-      "conflict": 0,
-      "unassigned": 1,
-      "confirmed": 0,
-      "completed": 0
-    }
-  }
-}
-```
+See the [draft generation example in Section 3](#generate-a-draft-before-reading-it).
 
 The generated entries follow the same entry structure and sample data shown
 in Section 3.

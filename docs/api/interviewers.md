@@ -144,9 +144,23 @@ Content-Type: application/json
       "room": {"id": "room_a", "name": "Phòng A"},
       "status": "COMPLETED"
     },
-    ...
+    {
+      "id": "interview_100",
+      "applicationId": "application_100",
+      "campaignId": "campaign_002",
+      "applicant": {
+        "fullName": "Nguyễn Minh Anh",
+        "studentId": "24120101"
+      },
+      "positionId": "position_101",
+      "positionName": "Content Creator",
+      "startTime": "2025-11-05T09:20:00+07:00",
+      "endTime": "2025-11-05T09:40:00+07:00",
+      "room": {"id": "room_a", "name": "Phòng A"},
+      "status": "COMPLETED"
+    }
   ],
-  "pagination": {"page": 1, "limit": 10, "totalItems": 1, "totalPages": 1}
+  "pagination": {"page": 1, "limit": 10, "totalItems": 2, "totalPages": 1}
 }
 ```
 

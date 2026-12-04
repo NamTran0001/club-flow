@@ -388,7 +388,7 @@ Content-Type: application/json
   "success": true,
     "message": "Position created successfully",
   "data": {
-    "id": "position_302",
+    "id": "position_103",
     "campaignId": "campaign_003",
     "department": "Media & Communications",
     "name": "Design & Media",
@@ -422,7 +422,7 @@ Content-Type: application/json
 ### Example
 
 ```http
-PATCH /api/campaigns/campaign_003/positions/position_302
+PATCH /api/campaigns/campaign_003/positions/position_103
 Authorization: Bearer {{token:exec}}
 Content-Type: application/json
 
@@ -439,7 +439,7 @@ Content-Type: application/json
   "success": true,
   "message": "Position updated successfully",
   "data": {
-      "id": "position_302",
+      "id": "position_103",
       "quota": 3,
       ...
   }
@@ -551,7 +551,7 @@ Content-Type: application/json
 ### Example
 
 ```http
-DELETE /api/campaigns/campaign_003/positions/position_302
+DELETE /api/campaigns/campaign_003/positions/position_103
 Authorization: Bearer {{token:exec}}
 ```
 
@@ -687,6 +687,7 @@ Content-Type: application/json
     "details": {
       "campaignId": "campaign_001",
       "campaignClosed": true,
+      "dateMatches": false,
       "unreviewedApplications": ["A06", "A08"],
       "conflicts": [],
       "unassigned": ["A05"]
