@@ -51,10 +51,12 @@ describe('Executive — Application Review, Screening & Export (C7, R4, R7, S1, 
   before(async () => {
     execFileSync(process.execPath, [path.join(SERVER_ROOT, 'scripts/migrate.js')], {
       cwd: SERVER_ROOT,
+      env: { ...process.env },
       stdio: 'inherit',
     });
     execFileSync(process.execPath, [path.join(SERVER_ROOT, 'scripts/seed.js')], {
       cwd: SERVER_ROOT,
+      env: { ...process.env },
       stdio: 'inherit',
     });
 

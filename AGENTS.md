@@ -5,6 +5,7 @@
 - **Mock API (`mock/`):** `mock/server.mjs` and `mock/data/` using Node.js built-in modules only (`PORT=3001`, `MOCK_MODE=normal|slow|error|empty`).
 - **API Contract (`docs/api/`):** Authoritative specification (`README.md`, `auth.md`, `campaigns.md`, `applications.md`, `interviewers.md`, `schedules.md`, `assessments.md`, `results.md`, `notifications.md`).
 - **Proxy:** `client/vite.config.js` proxies `/api` to `http://localhost:3001` in both `server.proxy` and `preview.proxy`.
+- **Server (`server/`):** Express 4, PostgreSQL 17 via `pg` and `DATABASE_URL` only, `bcryptjs` (not native `bcrypt`), `jsonwebtoken`, `multer`; `node --test` for tests. Routes → Middleware → Controllers → Services → Repositories → Database. Schema in `server/migrations/`; `npm run seed` is idempotent.
 
 ## 2. API Contract & Data Rules
 - **Contract-first:** `docs/api/` is the single source of truth. Call ONLY endpoints documented in `docs/api/`.
@@ -47,3 +48,8 @@
 - **NEVER** use external CDNs, Google Fonts, or absolute API URLs (`http://localhost:3001/...`).
 - **NEVER** use `!important` in CSS or build interactive controls out of `<div>` / `<span>`.
 - **NEVER** expose `internalNotes` to Applicant or Interviewer views.
+- **NEVER** commit `.env`, connection strings, JWT keys, or any other secret; the server must stop without `JWT_SECRET`, with no fallback.
+- **NEVER** add `cors()` with no options or any `Access-Control-Allow-Origin: *`.
+- **NEVER** build SQL from strings or concatenation; use parameterized queries and allowlist sort/filter field names.
+- **NEVER** edit a test, the contract, or the seed to make a failing check pass; stop and report it instead.
+- **NEVER** add a package with an install script; `npm ci --ignore-scripts` must work.

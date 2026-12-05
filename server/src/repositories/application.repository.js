@@ -137,12 +137,16 @@ export async function listApplicationsForReview({ campaignId, positionId, status
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
   // Allowlist sort columns (S1: sort/filter field names checked against a list).
-  const allowedSort = {
+  // A null-prototype object means keys such as "__proto__" or "constructor"
+  // cannot resolve to Object.prototype members.
+  const allowedSort = Object.assign(Object.create(null), {
     submittedAt: 'a.submitted_at',
     fullName: 'a.full_name',
     status: 'a.status',
-  };
-  const dbSort = allowedSort[sortBy] || 'a.submitted_at';
+  });
+  const dbSort = Object.hasOwn(allowedSort, sortBy)
+    ? allowedSort[sortBy]
+    : 'a.submitted_at';
   const sortOrder = order === 'asc' ? 'ASC' : 'DESC';
 
   const countQuery = `SELECT COUNT(*)::int FROM applications a ${where}`;

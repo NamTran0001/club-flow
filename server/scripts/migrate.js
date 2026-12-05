@@ -2,10 +2,16 @@
 // Migration runner for ClubFlow.
 // Applies migration files in server/migrations/ in filename order, tracking
 // applied migrations in a `migrations` table. Safe to run repeatedly.
+import dotenv from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initDatabase, getPool } from '../src/config/database.js';
+
+// Load .env from the project root so this script works when run directly
+// (e.g. from test suites via execFileSync) without relying on the parent
+// process environment already having DATABASE_URL.
+dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(HERE, '../migrations');

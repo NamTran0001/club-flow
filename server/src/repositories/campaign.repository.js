@@ -123,7 +123,7 @@ export async function createCampaignWithPositions(campaignData, positionsData) {
 }
 
 export async function updateCampaignById(id, fields) {
-  const columnMap = {
+  const columnMap = Object.assign(Object.create(null), {
     name: 'name',
     clubName: 'club_name',
     description: 'description',
@@ -132,13 +132,13 @@ export async function updateCampaignById(id, fields) {
     applicationEndDate: 'application_end_date',
     interviewDate: 'interview_date',
     status: 'status',
-  };
+  });
 
   const sets = [];
   const values = [];
   let i = 1;
   for (const [key, value] of Object.entries(fields)) {
-    if (columnMap[key] && value !== undefined) {
+    if (Object.hasOwn(columnMap, key) && value !== undefined) {
       sets.push(`${columnMap[key]} = $${i++}`);
       values.push(value);
     }

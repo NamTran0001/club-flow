@@ -498,11 +498,36 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
   }));
 
-  it('is skipped when DATABASE_URL is not set', (t) => {
-    if (dbAvailable) {
-      t.skip('DATABASE_URL is set; integration tests are running');
-      return;
+  it('answers an unknown API route in the standard error shape', guarded(async () => {
+    const r = await request('GET', '/api/does-not-exist');
+    assert.strictEqual(r.status, 404);
+    assert.strictEqual(r.body.success, false);
+    assert.ok(r.body.error && r.body.error.code);
+  }));
+
+  it('S1 rejects invalid pagination and sort fields with 400 instead of a SQL 500', guarded(async () => {
+    const badPage = await request('GET', '/api/applications/me?page=abc', null, studentAToken);
+    assert.strictEqual(badPage.status, 400);
+    assert.strictEqual(badPage.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(badPage.body.error.details.page);
+
+    for (const query of ['sortBy=__proto__', 'sortBy=constructor', 'order=sideways']) {
+      const r = await request('GET', `/api/applications?${query}`, null, execToken);
+      assert.strictEqual(r.status, 400, query);
+      assert.strictEqual(r.body.error.code, 'VALIDATION_ERROR', query);
     }
-    assert.ok(true);
-  });
+  }));
+
+  it('answers a missing login body with 400, not 500', guarded(async () => {
+    const r = await request('POST', '/api/auth/login', null);
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual(r.body.error.code, 'VALIDATION_ERROR');
+  }));
+
+  it('answers a non-multipart application submission with field errors, not 500', guarded(async () => {
+    const r = await request('POST', '/api/applications', {}, studentAToken);
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual(r.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(r.body.error.details.campaignId);
+  }));
 });

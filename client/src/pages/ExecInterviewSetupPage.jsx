@@ -5,8 +5,16 @@ import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.j
 import { AppLayout } from '../components/AppLayout.jsx';
 import './exec.css';
 
+// The API returns TIMESTAMPTZ values as UTC ISO strings. The form edits
+// Vietnam wall-clock times, so convert instead of slicing the UTC hour.
 function toTime(iso) {
-  return iso ? String(iso).slice(11, 16) : '09:00';
+  if (!iso) return '09:00';
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 }
 
 export function ExecInterviewSetupPage() {
@@ -17,8 +25,6 @@ export function ExecInterviewSetupPage() {
   const [campaign, setCampaign] = useState(null);
   const [interviewers, setInterviewers] = useState([]);
   const [rooms, setRooms] = useState([]);
-  const [selectedRoomIds, setSelectedRoomIds] = useState([]);
-  const [slotDuration, setSlotDuration] = useState(20);
 
   // State nháp theo từng interviewerId
   const [positionMap, setPositionMap] = useState({});
@@ -65,7 +71,6 @@ export function ExecInterviewSetupPage() {
       setCampaign(camp);
       setInterviewers(intList);
       setRooms(roomList);
-      setSelectedRoomIds(roomList.map((r) => r.id));
       setPositionMap(posInit);
       setAvailabilityMap(Object.fromEntries(availEntries));
     } catch (err) {
@@ -159,12 +164,6 @@ export function ExecInterviewSetupPage() {
     }
   }
 
-  function toggleRoom(roomId) {
-    setSelectedRoomIds((prev) =>
-      prev.includes(roomId) ? prev.filter((id) => id !== roomId) : [...prev, roomId]
-    );
-  }
-
   if (loading) return <AppLayout><LoadingState message="Đang tải danh sách người phỏng vấn và phòng..." /></AppLayout>;
   if (loadError) return <AppLayout><ErrorState message={loadError} onRetry={loadData} /></AppLayout>;
 
@@ -203,47 +202,22 @@ export function ExecInterviewSetupPage() {
       )}
 
       <section className="panel">
-        <h2>01 · Thời lượng phỏng vấn và chọn phòng</h2>
-        <div className="form-grid form-grid-2">
-          <div className="field">
-            <label htmlFor="slot-duration">Thời lượng mỗi lượt phỏng vấn (áp dụng toàn chiến dịch)</label>
-            <select
-              id="slot-duration"
-              value={slotDuration}
-              disabled={isLocked}
-              onChange={(e) => setSlotDuration(Number(e.target.value))}
-            >
-              <option value={15}>15 phút</option>
-              <option value={20}>20 phút</option>
-              <option value={30}>30 phút</option>
-            </select>
-          </div>
-
-          <div className="field">
-            <span style={{ fontWeight: 600, fontSize: '0.9375rem' }}>
-              Danh sách phòng hiện có ({selectedRoomIds.length}/{rooms.length} phòng được chọn)
-            </span>
-            {rooms.length === 0 ? (
-              <EmptyState title="Không có phòng" message="Chưa có phòng phỏng vấn nào trong hệ thống." />
-            ) : (
-              <div className="checkbox-list">
-                {rooms.map((room) => (
-                  <label className="checkbox-item" key={room.id}>
-                    <input
-                      type="checkbox"
-                      checked={selectedRoomIds.includes(room.id)}
-                      disabled={isLocked}
-                      onChange={() => toggleRoom(room.id)}
-                    />
-                    <span>
-                      {room.name} ({room.location})
-                    </span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <h2>01 · Phòng phỏng vấn và thời lượng</h2>
+        <p className="field-hint">
+          Thời lượng mỗi lượt và phòng sử dụng được chọn khi tạo lịch ở bước
+          “Lịch phỏng vấn”. Trang này chỉ phân công người phỏng vấn và khung giờ rảnh.
+        </p>
+        {rooms.length === 0 ? (
+          <EmptyState title="Không có phòng" message="Chưa có phòng phỏng vấn nào trong hệ thống." />
+        ) : (
+          <ul>
+            {rooms.map((room) => (
+              <li key={room.id}>
+                {room.name} ({room.location})
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="panel">

@@ -3,11 +3,15 @@ import { useParams } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout.jsx';
 import { TaskState } from '../components/TaskState.jsx';
 import { usePageTitle } from '../hooks/usePageTitle.js';
-import { getSchedule, getRooms, generateSchedule, editEntry, resolveEntry, assignEntry, saveSchedule, confirmCampaign } from '../api/schedules.js';
+import { apiRequest } from '../api/client.js';
+import { getSchedule, getRooms, generateSchedule, editEntry, resolveEntry, assignEntry, saveSchedule, confirmCampaign, completeEntry } from '../api/schedules.js';
 
 const localTime = (iso) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Chưa xếp';
 const toIso = (date, time) => time ? `${date}T${time}:00+07:00` : null;
-const timePart = (iso) => iso?.slice(11, 16) || '';
+// TIMESTAMPTZ arrives as UTC; the edit form uses Vietnam wall-clock time.
+const timePart = (iso) => iso ? new Date(iso).toLocaleTimeString('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false,
+}) : '';
 const label = { PROPOSED: 'Đề xuất', CONFLICT: 'Xung đột', UNASSIGNED: 'Chưa xếp', CONFIRMED: 'Đã xác nhận', COMPLETED: 'Đã hoàn thành' };
 
 export function ExecutiveSchedulePage() {
@@ -28,7 +32,19 @@ export function ExecutiveSchedulePage() {
       setSchedule(response.data); setRooms(roomResponse.data || []); setState('ready');
       setForm({ date: response.data.date, startTime: response.data.startTime, endTime: response.data.endTime, slotDuration: response.data.slotDuration });
     } catch (err) {
-      setState(err.code === 'SCHEDULE_NOT_FOUND' ? 'empty' : 'error'); setError(err.message);
+      if (err.code === 'SCHEDULE_NOT_FOUND') {
+        setState('empty');
+        // The generate form needs this campaign's interview date, not a
+        // hardcoded seed date.
+        try {
+          const campaign = await apiRequest(`/campaigns/${encodeURIComponent(campaignId)}`);
+          if (campaign.data?.interviewDate) {
+            setForm((current) => ({ ...current, date: campaign.data.interviewDate }));
+          }
+        } catch {}
+      } else {
+        setState('error'); setError(err.message);
+      }
     }
   }, [campaignId]);
   useEffect(() => { reload(); }, [reload]);
@@ -87,6 +103,7 @@ function ScheduleEntry({ entry, schedule, rooms, busy, act }) {
     {entry.conflictReason && <p className="alert alert-error">{entry.conflictReason} ({entry.conflictWith.join(', ')})</p>}
     {entry.reason && <p className="muted">{entry.reason}</p>}
     {canEdit && <div className="tv3-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setOpen(!open)}>{open ? 'Đóng' : 'Chỉnh lịch'}</button>{entry.status === 'CONFLICT' && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act(() => resolveEntry(campaignId, entry.id), 'Đã thử giải quyết xung đột.')}>Tự tìm giờ khác</button>}</div>}
+    {entry.status === 'CONFIRMED' && <div className="tv3-actions"><button type="button" className="btn btn-primary" disabled={busy} onClick={() => act(() => completeEntry(campaignId, entry.id), 'Đã đánh dấu buổi phỏng vấn hoàn thành.')}>Hoàn thành buổi phỏng vấn</button></div>}
     {open && canEdit && <div className="tv3-grid tv3-edit"><label htmlFor={`entry-${entry.id}-start`}>Giờ bắt đầu</label><input id={`entry-${entry.id}-start`} type="time" value={start} onChange={(e) => setStart(e.target.value)} /><label htmlFor={`entry-${entry.id}-interviewer`}>ID interviewer</label><input id={`entry-${entry.id}-interviewer`} value={interviewerId} onChange={(e) => setInterviewerId(e.target.value)} placeholder="u-int-tech" /><label htmlFor={`entry-${entry.id}-room`}>Phòng</label><select id={`entry-${entry.id}-room`} value={roomId} onChange={(e) => setRoomId(e.target.value)}><option value="">Chọn phòng</option>{rooms.map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}</select><button type="button" className="btn btn-primary" disabled={busy || !start || !interviewerId || !roomId} onClick={() => act(() => entry.status === 'UNASSIGNED' ? assignEntry(campaignId, { applicationId: entry.applicationId, ...body }) : editEntry(campaignId, entry.id, body), 'Đã cập nhật lịch.')}>Lưu buổi phỏng vấn</button></div>}
   </article>;
 }

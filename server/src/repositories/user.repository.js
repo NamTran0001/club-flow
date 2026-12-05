@@ -34,13 +34,24 @@ export async function createUser(userData) {
   return rows[0];
 }
 
+// Only these request fields may become a column name. A null prototype keeps
+// keys such as "__proto__" or "constructor" from resolving to Object members.
+const USER_COLUMNS = Object.assign(Object.create(null), {
+  email: 'email',
+  passwordHash: 'password_hash',
+  fullName: 'full_name',
+  role: 'role',
+  studentId: 'student_id',
+  isActive: 'is_active',
+});
+
 export async function updateUser(id, data) {
   const fields = [];
   const values = [];
   let i = 1;
   for (const [key, value] of Object.entries(data)) {
-    const column = key === 'passwordHash' ? 'password_hash' : key === 'fullName' ? 'full_name' : key === 'studentId' ? 'student_id' : key === 'isActive' ? 'is_active' : key;
-    fields.push(`${column} = $${i}`);
+    if (!Object.hasOwn(USER_COLUMNS, key) || value === undefined) continue;
+    fields.push(`${USER_COLUMNS[key]} = $${i}`);
     values.push(value);
     i += 1;
   }

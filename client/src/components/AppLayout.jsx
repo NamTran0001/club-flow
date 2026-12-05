@@ -1,30 +1,41 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import './layout.css';
 
-const NAV_BY_ROLE = {
-  EXECUTIVE: [
-    { to: '/exec/campaigns/new', label: 'Tạo chiến dịch' },
-    { to: '/exec/campaigns/campaign_001/edit', label: 'Chiến dịch' },
-    { to: '/exec/campaigns/campaign_001/interviewers', label: 'Thiết lập PV' },
-    { to: '/exec/applications', label: 'Duyệt hồ sơ' },
-    { to: '/exec/schedule/campaign_001', label: 'Lịch phỏng vấn' },
-    { to: '/exec/results', label: 'Kết quả' },
-  ],
-  APPLICANT: [
-    { to: '/', label: 'Chiến dịch' },
-    { to: '/my-applications', label: 'Hồ sơ của tôi' },
-  ],
-  INTERVIEWER: [
-    { to: '/interviewer/interviews', label: 'Lịch phỏng vấn của tôi' },
-  ],
-};
+function navForRole(role, campaignId) {
+  if (role === 'EXECUTIVE') {
+    return [
+      { to: '/exec/campaigns/new', label: 'Tạo chiến dịch' },
+      { to: `/exec/campaigns/${campaignId}/edit`, label: 'Chiến dịch' },
+      { to: `/exec/campaigns/${campaignId}/interviewers`, label: 'Thiết lập PV' },
+      { to: '/exec/applications', label: 'Duyệt hồ sơ' },
+      { to: `/exec/schedule/${campaignId}`, label: 'Lịch phỏng vấn' },
+      { to: '/exec/results', label: 'Kết quả' },
+    ];
+  }
+  if (role === 'APPLICANT') {
+    return [
+      { to: '/', label: 'Chiến dịch' },
+      { to: '/my-applications', label: 'Hồ sơ của tôi' },
+    ];
+  }
+  if (role === 'INTERVIEWER') {
+    return [{ to: '/interviewer/interviews', label: 'Lịch phỏng vấn của tôi' }];
+  }
+  return [];
+}
 
 export function AppLayout({ children }) {
   const { user, status } = useAuth();
+  const location = useLocation();
   const isSignedIn = status === 'authenticated' && user;
+  // Keep campaign-specific navigation on the campaign currently being
+  // viewed instead of always linking to the seed campaign.
+  const campaignMatch = location.pathname.match(/\/exec\/(?:campaigns|schedule)\/([^/]+)/);
+  const activeCampaignId =
+    campaignMatch && campaignMatch[1] !== 'new' ? campaignMatch[1] : 'campaign_001';
   const navItems = isSignedIn
-    ? NAV_BY_ROLE[user.role] || []
+    ? navForRole(user.role, activeCampaignId)
     : [{ to: '/', label: 'Chiến dịch tuyển thành viên' }];
 
   return (
