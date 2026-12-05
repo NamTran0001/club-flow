@@ -1,0 +1,255 @@
+# HARNESS.md — ClubFlow (PA#5 dossier)
+
+This dossier describes the harness the team built ClubFlow with: the rules file the
+assistant reads, the gates that run without us, and the record of what the harness caught.
+It is assembled from the repository's Git history; where this file and the history disagree,
+the history counts.
+
+**Ownership of this file (PA#5).**
+Member 1 (24127106 — Lai Phạm Như Phúc) wrote the *Harness overview*, *Rules the assistant
+must follow*, *Rules file timeline*, and *Evidence index* sections below. The remaining
+rubric sections (Team roster, Gates table, How to run them, Self-review, Human gates, What
+we would change) are owned by the other members and are marked `TODO(PA#5)` so they can be
+filled without overwriting this work.
+
+---
+
+## 1. Harness overview — what the harness contains
+
+The ClubFlow harness is deliberately small. It is the set of parts that constrain and check
+what the AI assistant produces, and the record that proves it. Only components that actually
+exist in the repository are listed.
+
+| Component | Path / location | Role in the harness |
+|---|---|---|
+| **Rules file** | `AGENTS.md` (repo root) | The instruction file the assistant reads before writing code. Defines the stack, the commands, the conventions, and a *Never list* for this product. It is the contract between the team and the assistant. |
+| **Assistant** | Claude Code, Gemini, OpenCode (DeepSeek/Claude variants) | Does the day-to-day work. Every session is declared in `AI-LOG.md` with tool, request, *Changed* and *Rejected*. |
+| **Test gate** | `server/package.json` → `npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Runs the backend unit + HTTP integration tests. This is the gate that bites: rules R1–R8 and flaws S1–S5 each have a test named with their ID. |
+| **Contract gate** | `tools/contract-check.mjs` (`node tools/contract-check.mjs --base http://localhost:3001`) | Checks the running server's responses against every example in `docs/api/`. Fails if a field name, status, or example drifts from the contract. |
+| **Build gate** | `client/package.json` → `npm run build` (`vite build`) | Fails if the React client does not compile. |
+| **API contract** | `docs/api/` (`README.md`, `auth.md`, …) | The single source of truth for endpoints and field shapes. The assistant is forbidden to edit it; the contract gate enforces it. |
+| **AI log** | `AI-LOG.md` (repo root) | One dated entry per assistant task. The *Changed* / *Rejected* lines are the primary evidence of what the assistant got wrong and which check caught it. |
+| **Git history & review** | `.git/` (this is the real gate) | Every rule change, gate, and fix is its own commit. The team reads `git diff` of gate/test files before accepting work (see `AI-LOG.md`, 2026-12-03: "checked `git diff server/test` to confirm test assertions were not changed"). |
+
+**How the parts work together.** The assistant reads `AGENTS.md` and the relevant
+`docs/api/` file, then writes code. The change is only accepted if the **test gate**, the
+**contract gate**, and the **build gate** pass *and* a human reads the diff. When a gate goes
+red, the incident and the fix are written into `AI-LOG.md`, and — if the mistake was a
+recurring class of error — a line is added to `AGENTS.md` so the assistant cannot repeat it.
+Git history is the spine that makes every claim in this dossier checkable.
+
+**Honest limitations of the harness (verified, not assumed).**
+
+- There is **no CI workflow**: `.github/workflows/` does not exist in the repository.
+- There is **no pre-commit hook**: `.git/hooks/` contains only the default `*.sample` files.
+- There is **no formatter or linter gate**: no project-level ESLint/Prettier config exists
+  (the only `.eslintrc*` files are inside `server/node_modules/`). The gates that exist and
+  can fail are the **tests**, the **contract check**, and the **client build**.
+- The rules in `AGENTS.md` are therefore enforced by the three gates above plus human diff
+  review, not by an automated style checker. This is a known gap (see §7, *What we would
+  change*).
+
+---
+
+## 2. The rules the assistant must follow
+
+The current rules file is `AGENTS.md` (49 lines, titled *"ClubFlow PA#3 — Project Rules for
+AI Assistants"*, extended in PA#4 with a server section). Every directive is written as a
+hard constraint — the file uses **MUST / NEVER / must** throughout and has no separate
+"recommended / optional" tier. The only soft rule is the escape hatch *"unless explicitly
+instructed by the team"* on the contract/mock never-rule. The rules fall into six groups.
+
+### 2.1 Tech stack & project structure (§1) — *what the assistant may build with*
+- **What:** Client is React 18 + Vite 6 + React Router 7 + bundled Plain CSS; mock is
+  `mock/server.mjs` (Node built-ins only); the contract is `docs/api/`; the Vite proxy sends
+  `/api` to `http://localhost:3001`; the server is Express 4 + PostgreSQL 17 via `pg` +
+  `DATABASE_URL` only, `bcryptjs` (not native `bcrypt`), `jsonwebtoken`, `multer`,
+  `node --test`; architecture is Routes → Middleware → Controllers → Services → Repositories
+  → Database; schema lives in `server/migrations/`; `npm run seed` is idempotent.
+- **Why:** Pins the assistant to the stack the grader runs, and bans native `bcrypt` because
+  it needs an install script (see §2.6).
+- **Enforced by:** the build gate, the test gate, and review.
+
+### 2.2 API contract & data rules (§2) — *no invented or hardcoded data*
+- **What:** `docs/api/` is the single source of truth; call only documented endpoints; all
+  HTTP goes through `apiRequest` in `client/src/api/client.js` with relative paths; never
+  hardcode domain data (campaigns, positions, counts, …); every data screen must implement
+  **loading / error-with-Retry / empty** states; debounce or cancel search requests.
+- **Why:** PA#3 marked the move from static HTML to a data-driven React client; hardcoded
+  data and missing data states were the failure modes the mock's `slow`/`error`/`empty` modes
+  exist to expose.
+- **Enforced by:** the contract gate (field shapes) and review against `MOCK_MODE`.
+
+### 2.3 Routing, auth & shared state (§3) — *correct session and navigation behaviour*
+- **What:** read the user/token via `useAuth()`; protect routes with `ProtectedRoute`; every
+  route in `FRONTEND.md` must work on direct URL/reload; after a mutation update UI from the
+  API response without a page reload; on C7 closing the drawer must preserve
+  search/filter/sort/page.
+- **Why:** reload-safety and in-place updates were explicit PA#3 acceptance criteria.
+- **Enforced by:** review and the client build.
+
+### 2.4 Forms & validation (§4) — *accessible, recoverable forms*
+- **What:** every input/select/textarea has a visible `<label htmlFor>`; validate on the
+  client and show one error per field via `aria-describedby` / `aria-invalid`; map
+  `400 VALIDATION_ERROR` `error.details` onto fields; preserve entered values after an error;
+  disable submit while a request is in flight.
+- **Why:** contract error shape + accessibility; prevents double submission and data loss.
+- **Enforced by:** review; the server-side validation gate (`npm test`) covers the API half.
+
+### 2.5 Responsive, semantic & "Fix These" rules (§5) — *the PA#2 design law, carried forward*
+- **What:** usable at 360/768/1280px with zero horizontal page scroll; 44px tap targets;
+  `<header>/<nav>/<main>/<footer>` landmarks, exactly one `<h1>`, no skipped heading levels,
+  `<button>` for actions and `<Link>/<a>` for navigation; W3C Nu Html Checker with 0 errors;
+  and the forbidden "Fix These" list (conflicting timelines, wrong titles, drawer covering the
+  list, hardcoded counts, overlapping names, any "verified" wording, template footer text).
+- **Why:** these are the PA#2 grading criteria; PA#3 kept them verbatim in intent so the
+  React rebuild did not regress the design/validity marks.
+- **Enforced by:** W3C validator (manual) and review.
+
+### 2.6 Never list (§6) — *the hard prohibitions*
+- **What (current, after PA#4):**
+  1. Never edit `docs/api/` or `mock/` unless the team agrees to a contract change — stop and
+     report instead.
+  2. Never install new npm packages without asking the team.
+  3. Never use external CDNs, Google Fonts, or absolute API URLs.
+  4. Never use `!important` or build controls from `<div>`/`<span>`.
+  5. Never expose `internalNotes` to Applicant or Interviewer views.
+  6. Never commit `.env`, connection strings, JWT keys, or any secret; the server must stop
+     without `JWT_SECRET`, with no fallback.
+  7. Never add `cors()` with no options or any `Access-Control-Allow-Origin: *`.
+  8. Never build SQL from strings/concatenation; use parameterized queries and allowlist
+     sort/filter field names.
+  9. Never edit a test, the contract, or the seed to make a failing check pass; stop and
+     report it instead.
+  10. Never add a package with an install script; `npm ci --ignore-scripts` must work.
+- **Why:** items 6–10 are the PA#4 security rules S1–S5 plus the "don't cheat the gate" rule;
+  each traces to a concrete incident or AI-LOG entry (§3, §4).
+- **Enforced by:** the test gate (S1–S5 have named tests), `npm ci --ignore-scripts` (item 10),
+  and diff review (item 9 — the team reads the diff of every test/gate file).
+
+### 2.7 Redundancy / staleness audit (honest findings)
+- **Redundant but harmless:** "no external CDNs" appears in both §1 and §6; the "Fix These"
+  list restates PA#2 grading criteria that are also in §5.
+- **Mildly stale:** §1 still describes the **mock** API and the proxy to `localhost:3001`.
+  In PA#4 the real Express server took over that port; the mock is now only a fallback. The
+  lines are not *wrong* (the proxy target is unchanged) but the "Mock API" framing is secondary
+  to the server.
+- **Apparent tension, resolved:** §6.1 forbids editing `docs/api/`, yet the PA#4 R6 fix
+  *did* change `docs/api/schedules.md`. This is allowed by the rule's own "unless explicitly
+  instructed by the team" clause and was documented in the commit message and `AI-LOG.md`
+  (the rubric's "weakening with a reason is allowed; the reason goes in the commit message").
+- **No contradictions** were found between rules; no rule was removed outright — PA#3 rewrote
+  the file for the new stack, and PA#4 only *added* the server line and five never-rules.
+
+---
+
+## 3. Rules file timeline (PA#2 → PA#4)
+
+The submitted `main` branch has a clean, linear rules-file history of exactly three commits
+(verified with `git log --oneline HEAD -- AGENTS.md`). The table records every change to
+`AGENTS.md`; the *Reason* column names the incident or `AI-LOG.md` entry that motivated it,
+and the *Evidence* column is checkable with the commands in §4.
+
+| PA / Period | Commit | Date | Author | Rule change (line added / changed / removed) | Reason / Problem | Evidence |
+|---|---|---|---|---|---|---|
+| **PA#2** | `01c8fb0` | 2026-11-08 | 24127106 Lai Pham Nhu Phuc | **Created** `AGENTS.md` (49 lines): static-HTML stack, `--space-*` scale + 16px/1.55 type, WCAG AA, 360/768/1280px with zero horizontal scroll, 44px tap targets, landmark/heading/label rules, W3C 0-error, and the PA#2 *Never list* (no `!important`, no magic spacing, no `overflow-x:hidden` masking, no fixed widths >360px, no `<div>`/`<span>` controls, no "Fix These" items, no "verified" wording, no template footer). | PA#2 is a static, JS-disabled, offline prototype; the rules encode the PA#2 grading criteria so the assistant cannot regress them. | `git show 01c8fb0 -- AGENTS.md` |
+| **PA#3** | `de3c058` | 2026-11-29 | PhucLai2110 | **Rewrote** the whole file for the React + mock + contract stack: replaced the static-HTML sections with §1 Tech Stack (React/Vite/Router/mock/contract/proxy), §2 Contract & Data Rules (single `apiRequest`, zero hardcoded data, loading/error/empty states), §3 Routing/Auth/State (`useAuth`, `ProtectedRoute`, direct-URL, in-place updates), §4 Forms & Validation, §5 Responsive/Semantic/"Fix These" (PA#2 rules carried forward), §6 Never list (no editing `docs/api/`/`mock/`, no new packages, no CDNs/absolute URLs, no `!important`/`<div>` controls, no `internalNotes` exposure). Same commit rewrote `brief.md` with the PA#3 assistant prompts. | PA#3 replaced the static prototype with a data-driven React client (commit `38c0dad`, 2026-11-30). Hardcoded data, missing data states, and contract drift were the new failure modes; `internalNotes` privacy became a rule because the executive-only field must never reach applicant/interviewer views (proved later by the S4 test). | `git show de3c058 -- AGENTS.md`; `git show de3c058 -- brief.md`; PA#3 completion `38c0dad` |
+| **PA#4** | `4b5241d` | 2026-12-05 | NamTran0001 | **Added** one §1 line — the server stack (Express 4, PostgreSQL 17 via `pg`+`DATABASE_URL`, `bcryptjs`, `jsonwebtoken`, `multer`, `node --test`, layered architecture, migrations, idempotent seed) — and **added five §6 never-rules**: (6) no committed secrets / no `JWT_SECRET` fallback, (7) no open CORS, (8) no string-built SQL / allowlist sort-filter, (9) never edit a test/contract/seed to pass, (10) no install-script packages / `npm ci --ignore-scripts`. | Each new never-rule is a PA#4 security requirement (S1–S5) or a gate-integrity rule, introduced after the backend audit found real defects (see incident rows in §5 and the AI-LOG entries cited in §4). | `git show 4b5241d -- AGENTS.md` |
+
+**What did *not* change.** No rule was deleted. The PA#2 design/validity rules survive (in
+modernised form) inside PA#3 §5. PA#4 is purely additive. There is no PA#5 change to the
+rules file yet — the PA#5 work is this dossier.
+
+> **Note on a parallel `master` root (honest limitation).** An earlier, separate root commit
+> `da819c3` ("Add project rules, brief, and directory structure", 2026-11-06, author
+> MisterRinoo) adds a *different* 183-line `AGENTS.md` plus `BRIEF.md` and
+> `CODING_AGENT_GUIDE.md`. `git merge-base --is-ancestor da819c3 HEAD` returns non-zero:
+> that line is **not** part of the submitted `main` history and was superseded by the PA#2
+> `01c8fb0` start. It is recorded here only so a reader who runs `git log --all` is not
+> confused; the graded history is the three-commit `main` line above.
+
+---
+
+## 4. Evidence index — how to verify every claim
+
+All hashes are 7-character short hashes that resolve uniquely in this repository. Commands
+are run from the repository root.
+
+### 4.1 The rules-file history itself
+```
+git log --oneline HEAD -- AGENTS.md
+# 4b5241d  fix(pa4): run tests on DATABASE_URL, add R5/R6/R8/S3 coverage and complete submission docs
+# de3c058  docs: update AGENTS.md rules and brief.md prompts for PA#3 React frontend
+# 01c8fb0  chore: add AGENTS.md project rules and constraints for AI assistant
+
+git show 01c8fb0 -- AGENTS.md   # PA#2 creation (49 lines)
+git show de3c058 -- AGENTS.md   # PA#3 full rewrite
+git show 4b5241d -- AGENTS.md   # PA#4 server line + 5 never-rules
+```
+
+### 4.2 Incident → fix commits (each is an ancestor of HEAD; verified with `git merge-base --is-ancestor`)
+| Incident (what the assistant got wrong) | Caught by | Fix commit | Rule added / relied on |
+|---|---|---|---|
+| **S1 SQL injection** — `search=' OR '1'='1'` returned all 8 rows; `sortBy`/`page` reached SQL as `[object Object]`/`NaN` (500). | S1/S2 HTTP integration test (`server/test/integration/executive-applications.test.js`, `api.test.js`) | `2294f83` (parameterized `ILIKE` + allowlist) and `312f7cb` (pagination/sort/body hardening) | §6.8 no string-built SQL, allowlist sort/filter |
+| **S4 `internalNotes` / `positionName` leak** — first review query omitted the positions join and ignored `search`. | S4 response test | `2294f83` | §6.5 never expose `internalNotes` (PA#3) |
+| **R6 wrong conflict model** — assistant followed the old contract and rejected a conflicting `PATCH` with `409`; the rubric expects both overlapping rows stored as `CONFLICT`. | R6 test (red) + rubric re-read | `5e2c2e5` (contract changed *first*, with `## Changes` note, then service) | §6.1 contract change only when the team agrees + §6.9 never edit a test to pass (the R6 test was rewritten to *strengthen* it, not weaken it) |
+| **C4/C8 timezone** — exec screens sliced the UTC hour, showing 02:00 for 09:00+07:00 and shifting saves −7h. | API/browser review | `e08d090` | §2 contract correctness |
+| **Submission window** — applications accepted outside the open window. | contract/test | `a8216a0`, `b61d81f` | §2 contract correctness |
+| **Commit hygiene** — debug artifacts (`server/*_out.txt`, `repro.test.js`) committed in `04ab90e`. | human diff review | reverted in `ddcbd0b` | §6.9 spirit (keep the history clean) |
+
+### 4.3 Where each motivation is recorded
+The *Reason* column above is grounded in `AI-LOG.md` entries, which the rubric accepts as a
+valid motivation source ("an incident in Self-review, an AI-LOG.md entry, or a team decision"):
+
+- S1 injection found and fixed — `AI-LOG.md`, **2026-12-03** (Member 2, application review):
+  *"the S1 injection test exposed that `search=' OR '1'='1'` returned all 8 rows. Added … parameterized `ILIKE` filtering."*
+- `internalNotes` privacy — `AI-LOG.md`, **2026-12-03** (Member 2): *"The S4 response test exposed the empty `positionName`."*
+- Never edit a test/contract to pass — `AI-LOG.md`, **2026-12-05** (re-audit): *"Rejected: adding `{ skip: true }` or renaming the TV3 suite to get a green exit code. The hardcoded name was the defect, not the tests."* and **2026-12-05** (R6): *"Rejected: keeping the R6 test's original `409` expectation (that would weaken the rubric requirement)."*
+- No `JWT_SECRET` fallback (S2) — `AI-LOG.md`, **2026-12-01**: *"Rejected: a `JWT_SECRET` fallback like `process.env.JWT_SECRET || 'secret'` (S2 requires the server to refuse to start without the secret)."*
+- `npm ci --ignore-scripts` / no native bcrypt — `AI-LOG.md`, **2026-12-01** (*"bcryptjs … native bcrypt is banned by `npm ci --ignore-scripts`"*) and **2026-12-05** (*"Verified `npm ci --ignore-scripts` in a clean temp copy (116 packages, 0 vulnerabilities, no install scripts)"*).
+- 500s on bad pagination/sort/body — `AI-LOG.md`, **2026-12-05** (re-audit): *"Validation 500s found by the backend audit … Fixed with `parsePagination`, a null-prototype allowlist … `req.body ?? {}`."*
+
+### 4.4 What is *inferred* vs *directly evidenced*
+- **Directly evidenced:** the three rule-change commits and their diffs; the fix commits and
+  their diffs; the `AI-LOG.md` text quoted above; the existence (or absence) of CI, hooks, and
+  linter configs.
+- **Inferred (labelled as such):** the *causal* link "incident X → rule Y" is inferred from the
+  rule's content matching the incident, because the `AGENTS.md` commit messages are terse
+  (`chore: add…`, `docs: update… for PA#3 React frontend`, `fix(pa4): …`) and do not
+  themselves state the incident. The `AI-LOG.md` entries are the corroborating evidence; where
+  only inference exists it is marked *inferred* here rather than asserted as fact.
+
+---
+
+## 5. Self-review — what the harness caught
+
+`TODO(PA#5 — Member 2/3)`. At least three incidents (from at least two milestones), each with
+what the assistant produced, which check caught it, the fix commit, and the rule added (or why
+none was needed). Candidate incidents already evidenced in §4.2 (S1 injection → `2294f83`;
+R6 conflict model → `5e2c2e5`; validation 500s → `312f7cb`) can be expanded here by the
+owning member. At least one must be caught by an automated gate rather than by reading.
+
+## 6. Human gates
+
+`TODO(PA#5 — Member 2/3)`. Steps not handed to the assistant (DB reset/migrate, pushing to
+`main`, confirming a schedule, publishing a result, uploading a real CV), who ran each, and
+where it is recorded.
+
+## 7. What we would change
+
+`TODO(PA#5 — Member 2/3)`. One paragraph: the first gate we would set up next time. (Member 1
+notes, for input: a **formatter/linter gate** and a **CI workflow** are the biggest current
+gaps — the harness has no `.github/workflows/` and no project-level ESLint/Prettier config, so
+style and cross-machine reproducibility rely on human review; see §1 *Limitations*.)
+
+---
+
+## Appendix — Team roster (source data for the Team section)
+
+`TODO(PA#5 — Member 1 to confirm)`. Known from `SELF_ASSESSMENT_REPORT.md` and commit authors:
+
+| Student ID | Name | Parts worked on (from Git history) |
+|---|---|---|
+| 24127106 | Lai Phạm Như Phúc | PA#2 rules + prototype; PA#3 rules rewrite and Executive campaign/review frontend; PA#4 backend foundation, C1/C5/C6, S1/S4 review endpoints |
+| 24127207 | Nguyễn Thục Nghi | PA#4 TV3 backend (interviewer setup, scheduling, results, notifications) |
+| 24127459 | Trần Văn Nam | PA#4 audit, R5/R6/R8/S3 tests, validation hardening, submission docs |
