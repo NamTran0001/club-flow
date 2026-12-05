@@ -196,8 +196,11 @@ export async function submitApplication(applicantUser, fields, cvFile) {
   if (!details.fullName && fullName.trim().length > 150) {
     details.fullName = 'Must be at most 150 characters';
   }
-  if (!details.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    details.email = 'Must be a valid email address';
+  if (!details.email && (
+    email.trim().length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  )) {
+    details.email = 'Must be a valid email address of at most 254 characters';
   }
   if (!details.phone && (phone.trim().length < 8 || phone.trim().length > 20)) {
     details.phone = 'Must be 8–20 characters';
@@ -323,6 +326,9 @@ export async function submitApplication(applicantUser, fields, cvFile) {
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
+    // The upload folder is not version-controlled (it holds user files), so
+    // create it on demand instead of failing with ENOENT on a fresh clone.
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
     // Write the CV file before the commit so it exists; if the DB write fails
     // we remove it in the catch block (nothing is left stored).
     fs.writeFileSync(storagePath, cvFile.buffer);
@@ -336,7 +342,7 @@ export async function submitApplication(applicantUser, fields, cvFile) {
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         id, campaignId, positionId, applicantUser.id, studentId, fullName, email,
-        phone, cvFile.originalname, cvFile.size, storageName,
+        phone, String(cvFile.originalname || 'cv.pdf').slice(0, 255), cvFile.size, storageName,
         motivationStatement, JSON.stringify(parsedSlots), 'PENDING', submittedAt,
       ]
     );
@@ -398,6 +404,22 @@ function csvEscape(value) {
 export async function listApplicationsForReview({
   campaignId, positionId, status, search, sortBy, order, page, limit,
 }) {
+  // S1: sort field and direction are allowlisted before any SQL is built.
+  const sortDetails = {};
+  if (sortBy !== undefined && !['submittedAt', 'fullName', 'status'].includes(sortBy)) {
+    sortDetails.sortBy = 'Must be submittedAt, fullName or status';
+  }
+  if (order !== undefined && !['asc', 'desc'].includes(order)) {
+    sortDetails.order = 'Must be asc or desc';
+  }
+  if (Object.keys(sortDetails).length) {
+    const error = new Error('Validation failed');
+    error.status = 400;
+    error.code = 'VALIDATION_ERROR';
+    error.details = sortDetails;
+    throw error;
+  }
+
   const { items, totalItems } = await repoListApplicationsForReview({
     campaignId,
     positionId,

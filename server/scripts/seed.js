@@ -3,12 +3,18 @@
 // Runs migrations, then loads deterministic starting data into an empty or
 // already-seeded database. Running it again always produces the same state.
 // Used by `npm run seed` and by the test suite.
+import dotenv from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { initDatabase, getPool, closeDatabase } from '../src/config/database.js';
+
+// Load .env from the project root so this script works when run directly
+// (e.g. from test suites via execFileSync) without relying on the parent
+// process environment already having DATABASE_URL.
+dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');

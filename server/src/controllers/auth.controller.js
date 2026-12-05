@@ -3,7 +3,8 @@ import { authenticate as svcAuthenticate } from '../services/auth.service.js';
 
 export async function login(req, res, next) {
   try {
-    const { accessToken, user } = await svcAuthenticate(req.body.email, req.body.password);
+    const body = req.body ?? {};
+    const { accessToken, user } = await svcAuthenticate(body.email, body.password);
     return res.status(200).json({
       success: true,
       message: 'Login successful',

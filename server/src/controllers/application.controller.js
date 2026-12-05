@@ -1,19 +1,23 @@
 // Application controller (C5 submission, C6 tracking).
 import * as applicationService from '../services/application.service.js';
+import { parsePagination } from '../utils/response.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export async function submitApplication(req, res, next) {
   try {
+    // A request without a multipart body leaves req.body undefined; treat it
+    // as empty fields so validation answers 400 instead of throwing.
+    const body = req.body ?? {};
     const fields = {
-      campaignId: req.body.campaignId,
-      positionId: req.body.positionId,
-      studentId: req.body.studentId,
-      fullName: req.body.fullName,
-      email: req.body.email,
-      phone: req.body.phone,
-      motivationStatement: req.body.motivationStatement,
-      availabilitySlotIdsRaw: req.body.availabilitySlotIds,
+      campaignId: body.campaignId,
+      positionId: body.positionId,
+      studentId: body.studentId,
+      fullName: body.fullName,
+      email: body.email,
+      phone: body.phone,
+      motivationStatement: body.motivationStatement,
+      availabilitySlotIdsRaw: body.availabilitySlotIds,
     };
     const result = await applicationService.submitApplication(req.user, fields, req.file);
     return res.status(201).json({
@@ -28,8 +32,7 @@ export async function submitApplication(req, res, next) {
 
 export async function listMyApplications(req, res, next) {
   try {
-    const page = Math.max(1, Number.parseInt(req.query.page || '1', 10));
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit || '10', 10)));
+    const { page, limit } = parsePagination(req.query);
     const result = await applicationService.getMyApplications({
       applicantId: req.user.id,
       status: req.query.status,
@@ -110,8 +113,7 @@ export async function downloadCv(req, res, next) {
 
 export async function listApplications(req, res, next) {
   try {
-    const page = Math.max(1, Number.parseInt(req.query.page || '1', 10));
-    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit || '10', 10)));
+    const { page, limit } = parsePagination(req.query);
     const result = await applicationService.listApplicationsForReview({
       campaignId: req.query.campaignId,
       positionId: req.query.positionId,
