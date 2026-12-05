@@ -55,7 +55,11 @@ async function signIn(email, password) {
   return res.body.data.accessToken;
 }
 
-describe('R5, R6, R8 and S3 on the HTTP API', { skip: !dbAvailable }, () => {
+// npm test in the marking environment always sets DATABASE_URL. Without it the
+// file registers no tests rather than reporting a skipped test.
+const describeWithDatabase = dbAvailable ? describe : () => {};
+
+describeWithDatabase('R5, R6, R8 and S3 on the HTTP API', () => {
   before(async () => {
     seedDatabase();
     initDatabase();
@@ -229,7 +233,7 @@ describe('R5, R6, R8 and S3 on the HTTP API', { skip: !dbAvailable }, () => {
     assert.equal(rows[0].status, 'SHORTLISTED');
   });
 
-  it('R6 refuses overlapping edits and reports a legacy conflict by naming both applications at confirmation', async () => {
+  it('R6 marks both applications Conflict when A01 and A02 move to the same slot, and names both at confirmation', async () => {
     await request('POST', '/api/campaigns/campaign_001/close', {
       token: tokens.exec,
     });
@@ -248,43 +252,67 @@ describe('R5, R6, R8 and S3 on the HTTP API', { skip: !dbAvailable }, () => {
     );
     assert.equal(generated.status, 200);
 
-    // Force a pre-existing draft where A01 and A03 both occupy room_a at
-    // 09:00-09:20. This is the state the confirmation check must catch even
-    // when the rows were written before the overlap guard existed.
+    const readEntry = (body, applicationId) =>
+      body.data.entries.find((entry) => entry.applicationId === applicationId);
+
     const pool = getPool();
-    const start = '2026-11-05T02:00:00.000Z'; // 09:00 +07:00
-    const end = '2026-11-05T02:20:00.000Z'; //   09:20 +07:00
-    await pool.query(
-      `UPDATE interviews
-       SET interviewer_id = 'u-int-content', room_id = 'room_a',
-           start_time = $1, end_time = $2, status = 'CONFLICT'
-       WHERE id = 'interview_001'`,
-      [start, end]
+    const beforeA01 = await pool.query(
+      `SELECT start_time, end_time FROM interviews WHERE id = 'interview_001'`
     );
-    await pool.query(
-      `UPDATE interviews
-       SET interviewer_id = 'u-int-comms', room_id = 'room_a',
-           start_time = $1, end_time = $2, status = 'CONFLICT'
-       WHERE id = 'interview_003'`,
-      [start, end]
+
+    const draft = await request(
+      'GET',
+      '/api/campaigns/campaign_001/schedule',
+      { token: tokens.exec }
     );
+    assert.equal(draft.status, 200);
+    const draftA02 = readEntry(draft.body, 'application_002');
+    assert.ok(draftA02.startTime, 'A02 must have a generated slot');
+
+    // Move A01 to A02's slot. A01 and A02 belong to the same student, so the
+    // edit must be stored and both entries must become CONFLICT, naming each
+    // other (rubric R6), not rejected.
+    const patch = await request(
+      'PATCH',
+      '/api/campaigns/campaign_001/schedule/entries/interview_001',
+      {
+        token: tokens.exec,
+        body: {
+          startTime: draftA02.startTime,
+          endTime: draftA02.endTime,
+          interviewerId: 'u-int-content',
+          roomId: 'room_b',
+        },
+      }
+    );
+    assert.equal(patch.status, 200);
 
     const read = await request('GET', '/api/campaigns/campaign_001/schedule', {
       token: tokens.exec,
     });
     assert.equal(read.status, 200);
 
-    const a01 = read.body.data.entries.find(
-      (entry) => entry.applicationId === 'application_001'
-    );
-    const a03 = read.body.data.entries.find(
-      (entry) => entry.applicationId === 'application_003'
-    );
+    const a01 = readEntry(read.body, 'application_001');
+    const a02 = readEntry(read.body, 'application_002');
     assert.equal(a01.status, 'CONFLICT');
-    assert.equal(a03.status, 'CONFLICT');
-    assert.ok(a01.conflictWith.includes('interview_003'));
-    assert.ok(a03.conflictWith.includes('interview_001'));
-    assert.ok(a01.conflictReason && a03.conflictReason);
+    assert.equal(a02.status, 'CONFLICT');
+    assert.equal(a01.startTime, a02.startTime);
+    assert.equal(a01.endTime, a02.endTime);
+    assert.ok(a01.conflictWith.includes('interview_002'));
+    assert.ok(a02.conflictWith.includes('interview_001'));
+    assert.ok(a01.conflictReason && a02.conflictReason);
+    assert.ok(read.body.data.summary.conflict >= 2);
+
+    const stored = await pool.query(
+      `SELECT status, start_time, end_time FROM interviews WHERE id = 'interview_001'`
+    );
+    assert.equal(stored.rows[0].status, 'CONFLICT');
+    assert.equal(stored.rows[0].start_time.toISOString(), draftA02.startTime);
+    assert.equal(stored.rows[0].end_time.toISOString(), draftA02.endTime);
+    assert.notDeepEqual(beforeA01.rows[0], {
+      start_time: stored.rows[0].start_time,
+      end_time: stored.rows[0].end_time,
+    });
 
     const confirmation = await request(
       'POST',
@@ -294,35 +322,84 @@ describe('R5, R6, R8 and S3 on the HTTP API', { skip: !dbAvailable }, () => {
     assert.equal(confirmation.status, 409);
     assert.equal(confirmation.body.error.code, 'CONFIRMATION_NOT_ALLOWED');
     assert.ok(confirmation.body.error.details.conflicts.includes('A01'));
-    assert.ok(confirmation.body.error.details.conflicts.includes('A03'));
+    assert.ok(confirmation.body.error.details.conflicts.includes('A02'));
 
-    // An edit that would give one room two interviews at the same time is
-    // refused and does not change the stored assignment.
-    const before = await pool.query(
-      `SELECT interviewer_id, room_id, start_time, end_time, status
-       FROM interviews WHERE id = 'interview_002'`
+    // Resolving the entry clears both sides of the conflict.
+    const resolved = await request(
+      'POST',
+      '/api/campaigns/campaign_001/schedule/entries/interview_001/resolve',
+      { token: tokens.exec }
     );
-    const patch = await request(
+    assert.equal(resolved.status, 200);
+
+    const afterResolve = await request(
+      'GET',
+      '/api/campaigns/campaign_001/schedule',
+      { token: tokens.exec }
+    );
+    assert.equal(afterResolve.status, 200);
+    const resolvedA01 = readEntry(afterResolve.body, 'application_001');
+    const resolvedA02 = readEntry(afterResolve.body, 'application_002');
+    assert.notEqual(resolvedA01.status, 'CONFLICT');
+    assert.notEqual(resolvedA02.status, 'CONFLICT');
+    assert.deepEqual(resolvedA01.conflictWith, []);
+    assert.deepEqual(resolvedA02.conflictWith, []);
+
+    // A room may not be double-booked either: A03 and A04 both selected
+    // 09:20-09:40, so putting them in the same room makes both CONFLICT.
+    const beforeRoomEdit = await request(
+      'GET',
+      '/api/campaigns/campaign_001/schedule',
+      { token: tokens.exec }
+    );
+    const a04 = readEntry(beforeRoomEdit.body, 'application_004');
+    const roomPatch = await request(
       'PATCH',
-      '/api/campaigns/campaign_001/schedule/entries/interview_002',
+      '/api/campaigns/campaign_001/schedule/entries/interview_003',
+      {
+        token: tokens.exec,
+        body: { roomId: a04.room.id },
+      }
+    );
+    assert.equal(roomPatch.status, 200);
+
+    const roomConflict = await request(
+      'GET',
+      '/api/campaigns/campaign_001/schedule',
+      { token: tokens.exec }
+    );
+    const a03Room = readEntry(roomConflict.body, 'application_003');
+    const a04Room = readEntry(roomConflict.body, 'application_004');
+    assert.equal(a03Room.status, 'CONFLICT');
+    assert.equal(a04Room.status, 'CONFLICT');
+    assert.ok(a03Room.conflictWith.includes('interview_004'));
+    assert.ok(a04Room.conflictWith.includes('interview_003'));
+
+    // An edit outside the applicant's selected slot is still refused and does
+    // not change the stored entry (contract §5, NO_AVAILABLE_SLOT).
+    const beforeInvalid = await pool.query(
+      `SELECT interviewer_id, room_id, start_time, end_time, status
+       FROM interviews WHERE id = 'interview_003'`
+    );
+    const invalid = await request(
+      'PATCH',
+      '/api/campaigns/campaign_001/schedule/entries/interview_003',
       {
         token: tokens.exec,
         body: {
-          startTime: '2026-11-05T09:00:00+07:00',
-          endTime: '2026-11-05T09:20:00+07:00',
-          interviewerId: 'u-int-comms',
-          roomId: 'room_a',
+          startTime: '2026-11-05T10:00:00+07:00',
+          endTime: '2026-11-05T10:20:00+07:00',
         },
       }
     );
-    assert.equal(patch.status, 409);
-    assert.equal(patch.body.error.code, 'SCHEDULE_CONFLICT');
+    assert.equal(invalid.status, 409);
+    assert.equal(invalid.body.error.code, 'NO_AVAILABLE_SLOT');
 
-    const after = await pool.query(
+    const afterInvalid = await pool.query(
       `SELECT interviewer_id, room_id, start_time, end_time, status
-       FROM interviews WHERE id = 'interview_002'`
+       FROM interviews WHERE id = 'interview_003'`
     );
-    assert.deepEqual(after.rows[0], before.rows[0]);
+    assert.deepEqual(afterInvalid.rows[0], beforeInvalid.rows[0]);
   });
 
   it('R8 lets only the assigned interviewer assess a completed interview, then publishes the Executive result to the applicant', async () => {

@@ -45,10 +45,12 @@ describe('Executive — Campaign, Positions & Slots (C3, R1, R7, S4)', () => {
     // Ensure schema and deterministic seed exist (works on an empty DB).
     execFileSync(process.execPath, [path.join(SERVER_ROOT, 'scripts/migrate.js')], {
       cwd: SERVER_ROOT,
+      env: { ...process.env },
       stdio: 'inherit',
     });
     execFileSync(process.execPath, [path.join(SERVER_ROOT, 'scripts/seed.js')], {
       cwd: SERVER_ROOT,
+      env: { ...process.env },
       stdio: 'inherit',
     });
 
