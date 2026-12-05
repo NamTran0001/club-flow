@@ -11,9 +11,9 @@ import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.j
 import { AppLayout } from '../components/AppLayout.jsx';
 import './exec.css';
 
-const CAMPAIGN_ID = 'campaign_001';
-
 export function ExecApplicationsPage() {
+  const [campaigns, setCampaigns] = useState([]);
+  const [campaignId, setCampaignId] = useState('');
   const [campaign, setCampaign] = useState(null);
   const [stats, setStats] = useState({
     totalApplications: 0,
@@ -54,11 +54,29 @@ export function ExecApplicationsPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  // Load the campaign list so screening is not tied to one hardcoded id.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiRequest('/campaigns?page=1&limit=100');
+        if (!active) return;
+        const list = [...(res.data || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        setCampaigns(list);
+        setCampaignId((current) => current || list[0]?.id || '');
+      } catch {
+        // List error handler covers global connectivity failure
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
   const loadMeta = useCallback(async () => {
+    if (!campaignId) return;
     try {
       const [campRes, statsRes] = await Promise.all([
-        getCampaign(CAMPAIGN_ID),
-        getStatistics(CAMPAIGN_ID),
+        getCampaign(campaignId),
+        getStatistics(campaignId),
       ]);
       setCampaign(campRes.data);
       setStats(
@@ -67,15 +85,16 @@ export function ExecApplicationsPage() {
     } catch {
       // List error handler covers global connectivity failure
     }
-  }, []);
+  }, [campaignId]);
 
   const loadList = useCallback(
     async (signal) => {
+      if (!campaignId) return;
       setLoadingList(true);
       setListError(null);
       try {
         const params = new URLSearchParams({
-          campaignId: CAMPAIGN_ID,
+          campaignId,
           sortBy,
           order,
           page: String(page),
@@ -97,7 +116,7 @@ export function ExecApplicationsPage() {
         setLoadingList(false);
       }
     },
-    [debouncedSearch, order, page, positionFilter, sortBy, statusFilter]
+    [campaignId, debouncedSearch, order, page, positionFilter, sortBy, statusFilter]
   );
 
   useEffect(() => {
@@ -164,7 +183,7 @@ export function ExecApplicationsPage() {
   async function handleExportCsv() {
     setBanner(null);
     try {
-      const csvText = await exportApplications(CAMPAIGN_ID, statusFilter || undefined);
+      const csvText = await exportApplications(campaignId, statusFilter || undefined);
       const blob = new Blob([csvText], { type: 'text/csv; charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -202,7 +221,7 @@ export function ExecApplicationsPage() {
             Xuất CSV
           </button>
           {stats.shortlisted > 0 ? (
-            <Link to={`/exec/schedule/${CAMPAIGN_ID}`} className="btn btn-primary">
+            <Link to={`/exec/schedule/${campaignId}`} className="btn btn-primary">
               Continue to Interview Scheduling
             </Link>
           ) : (
@@ -244,6 +263,27 @@ export function ExecApplicationsPage() {
       <section className="panel">
         <h2>Tìm kiếm và lọc hồ sơ</h2>
         <div className="form-grid form-grid-2">
+          <div className="field">
+            <label htmlFor="app-campaign">Chiến dịch</label>
+            <select
+              id="app-campaign"
+              value={campaignId}
+              onChange={(e) => {
+                setCampaignId(e.target.value);
+                setPage(1);
+                setSelectedId(null);
+                setDetail(null);
+              }}
+            >
+              {campaigns.length === 0 && <option value="">Chưa có chiến dịch</option>}
+              {campaigns.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.status})
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="field">
             <label htmlFor="app-search">Tìm theo tên, email hoặc MSSV</label>
             <input
