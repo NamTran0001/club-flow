@@ -128,3 +128,20 @@ Changed:
 Rejected: inflating scores beyond verified evidence; editing `docs/api/` or `mock/` to hide backend incompatibilities; committing `.env` or `server/uploads/`.
 
 Verification: `npm test` — 84 tests, 84 pass, 0 fail, 0 skipped, exit code 0. `client/npm run build` succeeds. `contract-check.mjs` — 66/66 examples, 48/48 endpoints, 0 FAIL.
+
+## 2026-12-05 — Submission integrity: commit pending work, verify clean install + restart persistence
+
+Tool: OpenCode (Claude Code).
+
+Asked for: continue the autonomous grade-improvement pass — commit the prior session's uncommitted work in clean per-concern commits, verify the submission is reproducible from a clean copy, prove the C1–C11 flow and restart persistence on the real API, rebuild `client/dist/`, and package the final zip without fabricating evidence.
+
+Changed:
+- Committed the previously uncommitted work as five focused commits: backend validation hardening (`312f7cb`), R6 same-campaign conflict storage + contract `## Changes` (`5e2c2e5`), exec-screen timezone/campaign scoping (`e08d090`), R5/R6/R8/S3 + validation tests (`2d841af`), and doc alignment (`ede9336`). No test was weakened; `git diff` was checked per commit.
+- Verified `npm ci --ignore-scripts` in a clean temp copy (116 packages, 0 vulnerabilities, no install scripts) — the grader's install step works.
+- Ran a live C1–C6 walk on a dedicated server instance (`walk.mjs create`): public campaigns, create campaign + positions + slots, open, submit a PDF-CV application, and `/applications/me`. Then restarted the server with no reseed (`walk.mjs verify`): the campaign, the application, and the CV were still served — the restart-persistence check criterion 3 asks for.
+- `SELF_ASSESSMENT_REPORT.md`: raised criterion 3 from 7 to 8 (live flow + restart persistence verified; Chromium render walk still not run) and the total from 85 to 86.
+- Rebuilt `client/dist/`.
+
+Rejected: claiming the Chromium C1–C11 render walk was done (it was not — no browser automation was available); rewriting git history to fake test-first commits; bumping any other criterion without new evidence.
+
+Verification: `npm test` — 84 tests, 84 pass, 0 fail, 0 skipped, exit code 0. `contract-check.mjs` on a fresh seed with `APP_TODAY=2026-10-20` — 66/66 examples, 48/48 endpoints, 0 FAIL. `walk.mjs create` then restart then `walk.mjs verify` — campaign/application/CV all persist. `client/npm run build` succeeds.
