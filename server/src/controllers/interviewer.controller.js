@@ -26,6 +26,7 @@ export async function listInterviewers(req, res, next) {
 
     const result = await getInterviewers({
       campaignId: req.query.campaignId,
+      positionId: req.query.positionId,
       page,
       limit,
     });

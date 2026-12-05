@@ -459,8 +459,12 @@ Updates the assignment of one entry in a draft schedule.
 The backend must validate the applicant, interviewer and room availability
 after the proposed edit.
 
-An edit that would create a new conflict is rejected with `409 SCHEDULE_CONFLICT`.
-The existing schedule remains unchanged.
+An edit that overlaps the applicant, interviewer or room of another draft entry
+in the same campaign is stored: both entries become `CONFLICT` and name each
+other in `conflictWith`. The schedule stays editable so the Executive can
+resolve the conflict or confirm, which is refused while any `CONFLICT` remains.
+An edit that overlaps a confirmed interview in another campaign is rejected
+with `409 SCHEDULE_CONFLICT` and the existing schedule remains unchanged.
 
 When an existing conflict is resolved, the backend must recalculate the
 statuses and conflict references of all affected entries. It must not leave
@@ -505,7 +509,7 @@ Content-Type: application/json
 | `404` | `CAMPAIGN_NOT_FOUND` | The campaign does not exist. |
 | `404` | `ENTRY_NOT_FOUND` | No schedule entry has that ID. |
 | `409` | `NO_AVAILABLE_SLOT` | The Applicant or interviewer is unavailable for the proposed interval. |
-| `409` | `SCHEDULE_CONFLICT` | The change would overlap the applicant, interviewer or room. |
+| `409` | `SCHEDULE_CONFLICT` | The change would overlap a confirmed interview in another campaign. |
 | `409` | `SCHEDULE_ALREADY_CONFIRMED` | The campaign schedule is confirmed and assignment details are read-only. |
 
 ## 6. Resolve one conflict
@@ -678,7 +682,7 @@ Content-Type: application/json
 | `409` | `APPLICATION_ALREADY_SCHEDULED` | The application already has a non-UNASSIGNED interview entry. |
 | `409` | `INTERVIEWER_NOT_QUALIFIED` | The interviewer is not assigned to the position. |
 | `409` | `NO_AVAILABLE_SLOT` | The Applicant and interviewer do not share the proposed interval. |
-| `409` | `SCHEDULE_CONFLICT` | The proposed slot overlaps the applicant, interviewer or room. |
+| `409` | `SCHEDULE_CONFLICT` | The proposed slot overlaps a confirmed interview in another campaign. |
 | `409` | `SCHEDULE_ALREADY_CONFIRMED` | The campaign schedule is confirmed. |
 
 ## 8. Save the draft

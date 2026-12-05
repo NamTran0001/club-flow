@@ -17,13 +17,25 @@ import {
   listPositionAssignmentRows,
 } from '../repositories/interviewer.repository.js';
 
-export async function getInterviewers({ campaignId, page, limit }) {
+export async function getInterviewers({ campaignId, positionId, page, limit }) {
   const [users, assignments] = await Promise.all([
     listInterviewerRows(),
     listPositionAssignmentRows(campaignId),
   ]);
 
-  const items = users.map((user) => {
+  // When a position is requested, only interviewers assigned to it are
+  // returned (contract: campaignId + positionId filter).
+  const visibleUsers = positionId
+    ? users.filter((user) =>
+        assignments.some(
+          (assignment) =>
+            assignment.interviewer_id === user.id &&
+            assignment.position_id === positionId
+        )
+      )
+    : users;
+
+  const items = visibleUsers.map((user) => {
     const byCampaign = new Map();
 
     for (const assignment of assignments) {

@@ -338,7 +338,8 @@ export async function editScheduleEntry(
   campaignId,
   entryId,
   body,
-  applicationId = null
+  applicationId = null,
+  { rejectConflicts = false } = {}
 ) {
   if (
     !body ||
@@ -558,7 +559,7 @@ export async function editScheduleEntry(
         throw invalid('Room does not exist');
       }
 
-      const conflicting = otherEntries.some(
+      const overlapping = otherEntries.filter(
         (other) =>
           other.start_time &&
           other.end_time &&
@@ -572,7 +573,15 @@ export async function editScheduleEntry(
           )
       );
 
-      if (conflicting) {
+      // A confirmed interview in another campaign is a real double booking:
+      // refuse it and keep the current draft untouched. Same-campaign
+      // overlaps are stored as CONFLICT by the repository so the Executive
+      // can see and resolve them (rubric R6).
+      const crossCampaign = overlapping.some(
+        (other) => other.campaign_id !== campaignId
+      );
+
+      if (crossCampaign || (rejectConflicts && overlapping.length > 0)) {
         throw httpError(
           409,
           'SCHEDULE_CONFLICT',
@@ -950,12 +959,18 @@ export async function resolveScheduleConflict(campaignId, entryId) {
     startMs += durationMs
   ) {
     try {
-      const after = await editScheduleEntry(campaignId, entryId, {
-        startTime: new Date(startMs).toISOString(),
-        endTime: new Date(startMs + durationMs).toISOString(),
-        interviewerId: entry.interviewer.id,
-        roomId: entry.room.id,
-      });
+      const after = await editScheduleEntry(
+        campaignId,
+        entryId,
+        {
+          startTime: new Date(startMs).toISOString(),
+          endTime: new Date(startMs + durationMs).toISOString(),
+          interviewerId: entry.interviewer.id,
+          roomId: entry.room.id,
+        },
+        null,
+        { rejectConflicts: true }
+      );
 
       return {
         updatedEntries: after.entries.filter(
