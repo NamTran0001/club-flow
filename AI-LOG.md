@@ -6,6 +6,8 @@
 - Three honest lines are enough. This is an account, not a transcript.
 - Write it as you go. Reconstructing it the night before never reads true.
 
+## PA#4
+
 ## 2026-12-01 — Shared backend foundation + Auth (C2)
 Tool: Claude Code (OpenCode).
 Asked for: Build the Express backend foundation (PostgreSQL pool, migrations, shared user repository, JWT auth middleware, error handling) and the C2 auth endpoints (login/me/logout) per docs/api/auth.md and the backend convention.
@@ -69,3 +71,25 @@ Asked for: Run the full `npm test` suite and diagnose the `applications_position
 Kept: The diagnosis that parallel test files were racing while resetting and repopulating the shared database.
 Changed: Set the test script to `node --test --test-concurrency=1 test/**/*.test.js` and added `SELECT pg_advisory_xact_lock(20261207)` inside the seed transaction in `server/scripts/seed.js`.
 Rejected: Parallel test execution without database locking was not retained because one test file could delete `positions` while another inserted `applications`; checked `git diff server/test` to confirm no tests were weakened.
+
+## 2026-12-05 — PA#4 audit: make the integration suite run on the marking database and cover R5/R6/R8/S3
+
+Tool: OpenCode (DeepSeek V4.1 Flash Free).
+
+Asked for: run the submission-readiness audit, then remove the hardcoded test database, add the missing rule/security tests, and make the PA#4 documents match the code.
+
+Changed:
+- `server/test/integration/tv3-review-guards.test.js`: removed the `clubflow_tv3_test` name check. The suite now runs against the database in `DATABASE_URL` (the marking database), keeps its per-test `migrate` + `seed` isolation, and always closes the pool.
+- `server/test/integration/rules-r5-r6-r8-s3.test.js`: added four HTTP-level tests named with their rule IDs — R5 (only Shortlisted applications, qualified interviewer, shared availability, free room, slot duration, Unassigned reason), R6 (refused overlapping edit plus a legacy room conflict named at confirmation), R8 (assigned interviewer only, assessment before result, pending result until publish, applicant notification, lock after publish), and S3 (no `Access-Control-Allow-Origin` wildcard or origin echo).
+- `BACKEND.md`: removed the stale “Member 3 endpoints are pending” claims, added the new test names for R5/R6/R8/S3, and corrected the data-model section.
+- `SELF_ASSESSMENT_REPORT.md`: created from the PA#4 rubric and the provided template.
+
+Rejected: adding `{ skip: true }` or renaming the TV3 suite to get a green exit code. The hardcoded name was the defect, not the tests; skipping would hide the R5/R6/R8 checks the rubric requires.
+
+Verification: `npm test` — 81 tests, 80 pass, 0 fail, 1 intentional skip (no `DATABASE_URL`), exit code 0. `node tools/contract-check.mjs --base http://localhost:3001` on a fresh seed with `APP_TODAY=2026-10-20` — 66/66 examples, 48/48 endpoints, 0 FAIL.
+
+## 2026-12-03 — PA#4 Member 3 work present in Git history (no assistant transcript available)
+
+Evidence from `git log`: commits `0c9eb74`, `4ad4a92`, `e37f4f7`, `c4b5d98`, `502e2e1`, `7174549`, `63eb624`, `e8656b8`, `21f34fb`, `5fb1b62`, `c1c3d49`, and `e5115a5` implement interviewer setup, draft scheduling, conflict resolution, confirmed interviews, assessments, results, notifications, and campaign completion. These are authored/merged under student 24127207 in the repository history.
+
+Not reconstructed: the assistant tool and prompt text for those commits are not stored in the repository. They are therefore not invented here. The implementation is verified by the tests named in `BACKEND.md` and by the HTTP checks above.
