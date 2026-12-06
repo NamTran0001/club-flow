@@ -28,7 +28,7 @@ exist in the repository are listed.
 |---|---|---|
 | **Rules file** | `AGENTS.md` (repo root) | The instruction file the assistant reads before writing code. Defines the stack, the commands, the conventions, and a *Never list* for this product. It is the contract between the team and the assistant. |
 | **Assistant** | Claude Code, Gemini, OpenCode (DeepSeek/Claude variants) | Does the day-to-day work. Every session is declared in `AI-LOG.md` with tool, request, *Changed* and *Rejected*. |
-| **CI workflow** | `.github/workflows/ci.yml` | Runs `ClubFlow CI` on GitHub Actions on every `push` and `pull_request` (PostgreSQL 17 backend tests + Vite frontend build). Added in PA#5 (`8ed55df`). |
+| **CI workflow** | `.github/workflows/ci.yml` | Runs `ClubFlow CI` on GitHub Actions on every `push` and `pull_request` (PostgreSQL 17 backend tests, frontend formatting and lint checks, and the Vite build). Added in PA#5 (`8ed55df`). |
 | **Test gate** | `server/package.json` → `npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Runs the backend unit + HTTP integration tests. This is the gate that bites: rules R1–R8 and flaws S1–S5 each have a test named with their ID. |
 | **Contract gate** | `tools/contract-check.mjs` (`node tools/contract-check.mjs --base http://localhost:3001`) | Checks the running server's responses against every example in `docs/api/`. Fails if a field name, status, or example drifts from the contract. |
 | **Build gate** | `client/package.json` → `npm run build` (`vite build`) | Fails if the React client does not compile. |
@@ -50,12 +50,6 @@ Git history is the spine that makes every claim in this dossier checkable.
   negative-test red run `#4` at `5fbfdab` followed by the green revert run `#5` at
   `677a1cb`), not earlier milestone runs.
 - **No pre-commit hook:** `.git/hooks/` contains only the default `*.sample` files.
-- **No formatter or linter gate:** no project-level ESLint/Prettier config exists (the only
-  `.eslintrc*` files are inside `server/node_modules/`). The gates that exist and can fail
-  are the **tests**, the **contract check**, and the **client build**.
-- The rules in `AGENTS.md` are therefore enforced by the three gates above, GitHub Actions
-  CI, and human diff review — not by an automated style checker. This is a known gap (see
-  §7, *What we would change*).
 
 ---
 ## The gates
@@ -65,7 +59,8 @@ Git history is the spine that makes every claim in this dossier checkable.
 | **Backend tests** | Backend unit tests (JWT, password hashing, RBAC, helpers) and HTTP integration tests covering rules R1–R8 and security checks S1–S5 against PostgreSQL 17 (84 tests across 9 suites) | Node.js built-in test runner (`node:test`) | `cd server && npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `8ed55df` (CI workflow `.github/workflows/ci.yml`); sequential runner `--test-concurrency=1` added in PA#4 | CI Run `#4`, commit `5fbfdab` (negative test breaking `applicationCode` failed `Backend Tests` with exit code 1; turned green in CI Run `#5`, commit `677a1cb`). Earlier local red runs also caught S1/S4 in `executive-applications.test.js` (fixed in `2294f83`) and R6 (fixed in `5e2c2e5`). |
 | **Frontend build** | React 18 + Vite 6 production bundle compilation (`client/dist/`) | Vite 6 (`vite build`) | `cd client && npm run build` | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `38c0dad` (PA#3 client setup) & `8ed55df` (CI workflow `.github/workflows/ci.yml`) | Local build fails immediately on syntax or missing-import errors; verified green in CI Run `#1` (`8ed55df`), `#4` (`5fbfdab`), and `#5` (`677a1cb`). |
 | **API contract check** | Verifies the live Express server responses (status codes and JSON field shapes) against every example in `docs/api/*.md` | `tools/contract-check.mjs` (Node.js) | `node tools/contract-check.mjs --base http://localhost:3001` | Local only (manual, against a freshly seeded server with `APP_TODAY=2026-10-20`; **not** part of GitHub Actions CI) | PA#4 contract tooling | Caught contract/fixture mismatches during PA#4 before fixes `a8216a0` / `b61d81f` and `5e2c2e5`; verified 66/66 pass (48/48 README endpoints, exit code 0) in `checks/gates-final.txt` on a clean seeded database. |
-| **Formatter / Linter** | *Not configured* | None | N/A | N/A | N/A | N/A — documented as a known gap in §1 and §7. |
+| **Frontend formatting** | Checks formatting in `client/src` | Prettier | In `client/`, `npm run format:check` | Local and GitHub Actions (`frontend-build`) | `<3005479>` | The initial local check reported formatting issues in 39 files. After formatting, the same command passed (exit 0). [Passing CI run](<https://github.com/NamTran0001/club-flow/actions/runs/47656098411/job/146102732873?pr=21>) |
+| **Frontend lint** | Checks `client/src` JavaScript and JSX for `debugger` statements, duplicate object keys, and unreachable code | ESLint | In `client/`, `npm run lint` | Local and GitHub Actions (`frontend-build`) | `<3005479>` | An intentional local probe at `<3005479>` triggered `no-debugger` (exit 1). After removing the temporary file, lint passed (exit 0). [Passing CI run](<https://github.com/NamTran0001/club-flow/actions/runs/47656098411/job/146102732873?pr=21>) |
 
 ---
 
@@ -83,13 +78,17 @@ cd clubflow-fresh
 git checkout <submission-commit>
 ```
 
-> **Current submission state (verified at audit time):** `HEAD` is `ba32f4a` on branch `tv1/PA5`, and the existing `final` tag currently points to `ba32f4a`. The PA#5 evidence files (`.github/workflows/ci.yml` `8ed55df`, `checks/ci-runs.png` `0853096`, `checks/gates-final.txt`, and `checks/human-gate-*.png` `4a5b964`/`52ebfcc`) are in place, and the final documentation/evidence updates (`AI-LOG.md`, `HARNESS.md`, `SELF_ASSESSMENT_REPORT.md`, `checks/gates-final.txt`) are applied on top of `ba32f4a`. Once committed, the `final` tag must be moved to that submission commit and `tv1/PA5` + `final` pushed to `origin` before rebuilding the ZIP.
+> **PA#5 submission candidate.** The `tv3/pa5-quality-gates` branch contains the TV3 candidate for team review. To verify this candidate, check out the exact commit under review and run the commands below from a fresh clone. Record the tested commit SHA and gate output in `checks/gates-final.txt`.
+>
+> Once the team selects the submission commit, confirm that the `final` tag points to that commit. Verify the gates from a fresh checkout of `final` and package that checkout for submission.
 
-### 1. Setup & Frontend build gate (`client/`)
+### 1. Setup & Frontend gates (`client/`)
 
 ```sh
 cd client
 npm ci --ignore-scripts
+npm run format:check
+npm run lint
 npm run build
 ```
 
@@ -123,7 +122,7 @@ $env:APP_TODAY = "2026-10-20"
 npm start
 ```
 
-Then, from the repository root, run the gate **once** per seed:
+Leave the server running. In a second PowerShell terminal opened at the repository root, run the contract checker once per seed:
 
 ```powershell
 node tools/contract-check.mjs --base http://localhost:3001
@@ -135,11 +134,10 @@ Recorded clean run in `checks/gates-final.txt`: `66/66 examples answered as writ
 
 ## 2. The rules the assistant must follow
 
-The current rules file is `AGENTS.md` (49 lines, titled *"ClubFlow PA#3 — Project Rules for
-AI Assistants"*, extended in PA#4 with a server section). Every directive is written as a
+The current rules file is PA#5’s AGENTS.md. It documents the stack, project constraints, never list, and verification commands. Every directive is written as a
 hard constraint — the file uses **MUST / NEVER / must** throughout and has no separate
 "recommended / optional" tier. The only soft rule is the escape hatch *"unless explicitly
-instructed by the team"* on the contract/mock never-rule. The rules fall into six groups.
+instructed by the team"* on the contract/mock never-rule.
 
 ### 2.1 Tech stack & project structure (§1) — *what the assistant may build with*
 
@@ -219,10 +217,10 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 
 - **Redundant but harmless:** "no external CDNs" appears in both §1 and §6; the "Fix These"
   list restates PA#2 grading criteria that are also in §5.
-- **Mildly stale:** §1 still describes the **mock** API and the proxy to `localhost:3001`.
-  In PA#4 the real Express server took over that port; the mock is now only a fallback. The
-  lines are not *wrong* (the proxy target is unchanged) but the "Mock API" framing is secondary
-  to the server.
+- **Updated for PA#5:** `AGENTS.md` §1 identifies Express and PostgreSQL as the
+  backend for the PA#5 submission. The Vite proxy still targets
+  `http://localhost:3001`. The mock remains available for checking loading,
+  error, and empty UI states with `slow`, `error`, and `empty` modes.
 - **Apparent tension, resolved:** §6.1 forbids editing `docs/api/`, yet the PA#4 R6 fix
   *did* change `docs/api/schedules.md`. This is allowed by the rule's own "unless explicitly
   instructed by the team" clause and was documented in the commit message and `AI-LOG.md`
@@ -232,11 +230,10 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 
 ---
 
-## 3. Rules file timeline (PA#2 → PA#4)
+## 3. Rules file timeline (PA#2 → PA#5)
 
-The submission branch (`HEAD`) has a clean, linear rules-file history of exactly three commits
-(verified with `git log --oneline HEAD -- AGENTS.md`). The table records every change to
-`AGENTS.md`; the *Reason* column names the incident or `AI-LOG.md` entry that motivated it,
+The submission branch (`HEAD`) has a clean, linear rules-file history of commits
+(verified with `git log --oneline HEAD -- AGENTS.md`). The table records changes to AGENTS.md from PA#2 through the PA#5 candidate. Section 4 lists the Git commands used to verify this history; the *Reason* column names the incident or `AI-LOG.md` entry that motivated it,
 and the *Evidence* column is checkable with the commands in §4.
 
 | PA / Period | Commit | Date | Author | Rule change (line added / changed / removed) | Reason / Problem | Evidence |
@@ -244,10 +241,10 @@ and the *Evidence* column is checkable with the commands in §4.
 | **PA#2** | `01c8fb0` | 2026-11-08 | 24127106 Lai Pham Nhu Phuc | **Created** `AGENTS.md` (49 lines): static-HTML stack, `--space-*` scale + 16px/1.55 type, WCAG AA, 360/768/1280px with zero horizontal scroll, 44px tap targets, landmark/heading/label rules, W3C 0-error, and the PA#2 *Never list* (no `!important`, no magic spacing, no `overflow-x:hidden` masking, no fixed widths >360px, no `<div>`/`<span>` controls, no "Fix These" items, no "verified" wording, no template footer). | PA#2 is a static, JS-disabled, offline prototype; the rules encode the PA#2 grading criteria so the assistant cannot regress them. | `git show 01c8fb0 -- AGENTS.md` |
 | **PA#3** | `de3c058` | 2026-11-29 | PhucLai2110 | **Rewrote** the whole file for the React + mock + contract stack: replaced the static-HTML sections with §1 Tech Stack (React/Vite/Router/mock/contract/proxy), §2 Contract & Data Rules (single `apiRequest`, zero hardcoded data, loading/error/empty states), §3 Routing/Auth/State (`useAuth`, `ProtectedRoute`, direct-URL, in-place updates), §4 Forms & Validation, §5 Responsive/Semantic/"Fix These" (PA#2 rules carried forward), §6 Never list (no editing `docs/api/`/`mock/`, no new packages, no CDNs/absolute URLs, no `!important`/`<div>` controls, no `internalNotes` exposure). Same commit rewrote `brief.md` with the PA#3 assistant prompts. | PA#3 replaced the static prototype with a data-driven React client (commit `38c0dad`, 2026-11-30). Hardcoded data, missing data states, and contract drift were the new failure modes; `internalNotes` privacy became a rule because the executive-only field must never reach applicant/interviewer views (proved later by the S4 test). | `git show de3c058 -- AGENTS.md`; `git show de3c058 -- brief.md`; PA#3 completion `38c0dad` |
 | **PA#4** | `4b5241d` | 2026-12-05 | NamTran0001 | **Added** one §1 line — the server stack (Express 4, PostgreSQL 17 via `pg`+`DATABASE_URL`, `bcryptjs`, `jsonwebtoken`, `multer`, `node --test`, layered architecture, migrations, idempotent seed) — and **added five §6 never-rules**: (6) no committed secrets / no `JWT_SECRET` fallback, (7) no open CORS, (8) no string-built SQL / allowlist sort-filter, (9) never edit a test/contract/seed to pass, (10) no install-script packages / `npm ci --ignore-scripts`. | Each new never-rule is a PA#4 security requirement (S1–S5) or a gate-integrity rule, introduced after the backend audit found real defects (see incident rows in §5 and the AI-LOG entries cited in §4). | `git show 4b5241d -- AGENTS.md` |
+| **PA#5** | `892c9dd` | 2026-12-06 | Nguyễn Thục Nghi | Updated the project rules for the PA#5 build, identified Express and PostgreSQL as the submission backend, and added documented verification commands. | The PA#5 candidate runs against the Express API and includes frontend format and lint checks in CI. | `git show 892c9dd -- AGENTS.md`; see The gates and How to run them. |
 
 **What did *not* change.** No rule was deleted. The PA#2 design/validity rules survive (in
-modernised form) inside PA#3 §5. PA#4 is purely additive. There is no PA#5 change to the
-rules file yet — the PA#5 work is this dossier.
+modernised form) inside PA#3 §5. PA#4 is purely additive.
 
 > **Note on a parallel `master` root (honest limitation).** An earlier, separate root commit
 > `da819c3` ("Add project rules, brief, and directory structure", 2026-11-06, author
@@ -255,7 +252,7 @@ rules file yet — the PA#5 work is this dossier.
 > `CODING_AGENT_GUIDE.md`. `git merge-base --is-ancestor da819c3 HEAD` returns non-zero:
 > that line is **not** part of the submitted `main` history and was superseded by the PA#2
 > `01c8fb0` start. It is recorded here only so a reader who runs `git log --all` is not
-> confused; the graded history is the three-commit `main` line above.
+> confused; the graded history is the candidate history listed above.
 
 ---
 
@@ -275,6 +272,7 @@ git log --oneline HEAD -- AGENTS.md
 git show 01c8fb0 -- AGENTS.md   # PA#2 creation (49 lines)
 git show de3c058 -- AGENTS.md   # PA#3 full rewrite
 git show 4b5241d -- AGENTS.md   # PA#4 server line + 5 never-rules
+git show 892c9dd -- AGENTS.md   # PA#5 backend description and verification commands
 ```
 
 ### 4.2 Incident → fix commits (each is an ancestor of HEAD; verified with `git merge-base --is-ancestor`)
@@ -339,22 +337,26 @@ Steps not handed to the assistant, and where each is recorded:
 | Human-gated step | Who ran it | Where recorded |
 |------------------|------------|----------------|
 | DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Performed by TV1 – Trần Văn Nam for `checks/gates-final.txt` (`db1653a`, 2026-12-06); clean reseed + `APP_TODAY=2026-10-20` contract-check run also recorded in `checks/gates-final.txt` (2026-12-06) | `checks/gates-final.txt` (`db1653a` and appended contract-check section); `server/scripts/seed.js`; `server/migrations/` |
-| Pushing to the submission branch (`tv1/PA5`) | TV1 – Trần Văn Nam (`52ebfcc`, `ba32f4a`); after the current documentation updates are committed, `tv1/PA5` and `final` must be pushed again | `git remote -v` (`origin` = https://github.com/NamTran0001/club-flow); `AGENTS.md` §6 (never commit secrets) |
+| Publishing the TV1 PA#5 branch (`tv1/PA5`) | TV1 – Trần Văn Nam | TV1 branch history (`52ebfcc`, `ba32f4a`). §6 (never commit secrets) |
 | Confirming an interview schedule (C9 — makes schedule read-only) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-c9-confirmed.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |
 | Publishing a result (C10 — notifies applicant) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-c10-published.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |
 | Uploading a real CV (S5 — real personal PDF not delegated/committed) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-s5-01-cv-selected.png`; `checks/human-gate-s5-02-application-submitted.png`; `checks/human-gate-s5-03-cv-retrieved.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |
 | Capturing Actions run evidence (`checks/ci-runs.png`) & diff review of test/gate files | TV2 – Lai Phạm Như Phúc (`0853096`, 2026-12-06) | `checks/ci-runs.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`, and `2026-12-03` `git diff server/test` checks) |
 
-Work intentionally not delegated to the assistant: irreversible C9/C10 state transitions, real personal CV uploads (S5), Actions screenshot capture, and human diff/branch verification are recorded under `Tool: none` in `AI-LOG.md` (`2026-12-06`). `server/.env.example` lists all required environment variables without live secrets, and no secret has been committed in Git history.
+The team handled schedule confirmation (C9), result publication (C10),
+CV upload verification (S5), Actions screenshot capture, and final
+diff and branch verification. The human-only work is recorded in the
+2026-12-06 `Tool: none` entry in `AI-LOG.md`. The environment template
+at `server/.env.example` lists the required variables and no secret has been committed in Git history.
 
 ### Remaining human actions
 
-1. **Tag the submission commit `final`.** After the documentation commits are in place, create the `final` tag pointing to the submission commit (`git tag final <submission-commit>`) and verify `git rev-parse final` matches that commit. Do not create the tag or claim a submission commit before the commits are in place.
-2. **Push the branch and tag.** Push `tv1/PA5` and the `final` tag to `origin` so the submission commit and tag are on the remote (`git push origin tv1/PA5` and `git push origin final`).
+1. Select the PA#5 submission commit after reviewing the TV1 and TV3 candidates.
+2. Confirm that the `final` tag points to the selected commit, then package that checkout for submission.
 
 ## 7. What we would change
 
-On our next project, the first gate we would set up on day one is a **GitHub Actions CI workflow running a linter/formatter check (ESLint + Prettier) alongside the test suite on every push**. In ClubFlow, we only added `.github/workflows/ci.yml` in PA#5 (`8ed55df`) and never configured a project-level linter or formatter, which meant style consistency, unused imports, and cross-machine issues (such as parallel database seed race conditions and Windows-specific `cmd.exe` test failures) had to be caught late by manual diff review or local runs. Having CI with linting, formatting, and tests active from the first milestone would catch broken builds, debug artifacts (like `04ab90e`), and contract regressions automatically on every pull request before they ever reach `main`.
+On our next project, we would run the formatter, linter, and test suite in CI from the first milestone. ClubFlow added CI in PA#5 and added frontend formatting and lint checks later in the same milestone. Running the same checks locally and in CI from the start would give the team earlier feedback and preserve evidence across milestones.
 
 ---
 
@@ -365,5 +367,5 @@ Known from `SELF_ASSESSMENT_REPORT.md` and commit authors:
 | Student ID | Name | Parts worked on (from Git history) |
 |---|---|---|
 | 24127106 | Lai Phạm Như Phúc | PA#2 rules + prototype; PA#3 rules rewrite and Executive campaign/review frontend; PA#4 backend foundation, C1/C5/C6, S1/S4 review endpoints |
-| 24127207 | Nguyễn Thục Nghi | PA#4 TV3 backend (interviewer setup, scheduling, results, notifications) |
+| 24127207 | Nguyễn Thục Nghi | PA#4 TV3 backend (interviewer setup, scheduling, results, notifications); PA#5 frontend formatting and lint gates, CI integration, and harness documentation |
 | 24127459 | Trần Văn Nam | PA#4 audit, R5/R6/R8/S3 tests, validation hardening, submission docs |
