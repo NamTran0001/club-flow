@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect } from "react";
 
-const SITE_NAME = 'ClubFlow';
+const SITE_NAME = "ClubFlow";
 
 /**
  * Keeps document.title in sync with the screen the user is on. Screen readers

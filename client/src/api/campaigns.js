@@ -1,6 +1,6 @@
-import { apiRequest } from './client.js';
+import { apiRequest } from "./client.js";
 
-const PUBLIC_CAMPAIGN_STATUSES = new Set(['OPEN', 'CONFIRMED']);
+const PUBLIC_CAMPAIGN_STATUSES = new Set(["OPEN", "CONFIRMED"]);
 const CAMPAIGN_PAGE_SIZE = 100;
 const pendingCampaignRequests = new Map();
 
@@ -12,10 +12,12 @@ function requestPublicCampaignData(path) {
   pendingCampaignRequests.set(path, request);
   request.then(
     () => {
-      if (pendingCampaignRequests.get(path) === request) pendingCampaignRequests.delete(path);
+      if (pendingCampaignRequests.get(path) === request)
+        pendingCampaignRequests.delete(path);
     },
     () => {
-      if (pendingCampaignRequests.get(path) === request) pendingCampaignRequests.delete(path);
+      if (pendingCampaignRequests.get(path) === request)
+        pendingCampaignRequests.delete(path);
     },
   );
   return request;
@@ -35,5 +37,7 @@ export function getPublicCampaigns({ page = 1 } = {}) {
 }
 
 export function getPublicCampaign(campaignId) {
-  return requestPublicCampaignData(`/campaigns/${encodeURIComponent(campaignId)}`);
+  return requestPublicCampaignData(
+    `/campaigns/${encodeURIComponent(campaignId)}`,
+  );
 }

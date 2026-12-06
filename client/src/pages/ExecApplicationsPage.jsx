@@ -1,19 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { apiRequest } from '../api/client.js';
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { apiRequest } from "../api/client.js";
 import {
   getCampaign,
   getStatistics,
   exportApplications,
   getCv,
-} from '../api/applications.js';
-import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.jsx';
-import { AppLayout } from '../components/AppLayout.jsx';
-import './exec.css';
+} from "../api/applications.js";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../components/DataStates.jsx";
+import { AppLayout } from "../components/AppLayout.jsx";
+import "./exec.css";
 
 export function ExecApplicationsPage() {
   const [campaigns, setCampaigns] = useState([]);
-  const [campaignId, setCampaignId] = useState('');
+  const [campaignId, setCampaignId] = useState("");
   const [campaign, setCampaign] = useState(null);
   const [stats, setStats] = useState({
     totalApplications: 0,
@@ -23,16 +27,21 @@ export function ExecApplicationsPage() {
   });
 
   // Filters & pagination (preserved when closing drawer)
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [positionFilter, setPositionFilter] = useState('');
-  const [sortBy, setSortBy] = useState('submittedAt');
-  const [order, setOrder] = useState('desc');
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [positionFilter, setPositionFilter] = useState("");
+  const [sortBy, setSortBy] = useState("submittedAt");
+  const [order, setOrder] = useState("desc");
   const [page, setPage] = useState(1);
 
   const [rows, setRows] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 10,
+    totalItems: 0,
+    totalPages: 0,
+  });
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState(null);
 
@@ -46,7 +55,7 @@ export function ExecApplicationsPage() {
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState(null);
-  const [internalNotes, setInternalNotes] = useState('');
+  const [internalNotes, setInternalNotes] = useState("");
   const [screeningBusy, setScreeningBusy] = useState(false);
   const [banner, setBanner] = useState(null);
 
@@ -69,9 +78,11 @@ export function ExecApplicationsPage() {
     setCampaignsError(null);
     (async () => {
       try {
-        const res = await apiRequest('/campaigns?page=1&limit=100');
+        const res = await apiRequest("/campaigns?page=1&limit=100");
         if (!active) return;
-        const list = [...(res.data || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const list = [...(res.data || [])].sort((a, b) =>
+          String(a.id).localeCompare(String(b.id)),
+        );
         setCampaigns(list);
         // Do not auto-select the first campaign on first load. Leave campaignId
         // empty so the Executive explicitly picks a campaign from the dropdown,
@@ -79,16 +90,18 @@ export function ExecApplicationsPage() {
         // such as campaign_001. Only fall back when a previously selected campaign
         // is no longer in the list.
         if (campaignId && !list.some((c) => c.id === campaignId)) {
-          setCampaignId(list[0]?.id || '');
+          setCampaignId(list[0]?.id || "");
         }
       } catch (err) {
         if (!active) return;
-        setCampaignsError(err.message || 'Không thể tải danh sách chiến dịch.');
+        setCampaignsError(err.message || "Không thể tải danh sách chiến dịch.");
       } finally {
         if (active) setCampaignsLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [campaignsRetryKey]);
 
   function refreshCampaigns() {
@@ -106,7 +119,12 @@ export function ExecApplicationsPage() {
       ]);
       setCampaign(campRes.data);
       setStats(
-        statsRes.data || { totalApplications: 0, pending: 0, shortlisted: 0, rejected: 0 }
+        statsRes.data || {
+          totalApplications: 0,
+          pending: 0,
+          shortlisted: 0,
+          rejected: 0,
+        },
       );
     } catch {
       // List error handler covers global connectivity failure
@@ -124,25 +142,40 @@ export function ExecApplicationsPage() {
           sortBy,
           order,
           page: String(page),
-          limit: '10',
+          limit: "10",
         });
-        if (statusFilter) params.set('status', statusFilter);
-        if (positionFilter) params.set('positionId', positionFilter);
-        if (debouncedSearch) params.set('search', debouncedSearch);
+        if (statusFilter) params.set("status", statusFilter);
+        if (positionFilter) params.set("positionId", positionFilter);
+        if (debouncedSearch) params.set("search", debouncedSearch);
 
-        const res = await apiRequest(`/applications?${params.toString()}`, { signal });
+        const res = await apiRequest(`/applications?${params.toString()}`, {
+          signal,
+        });
         setRows(Array.isArray(res.data) ? res.data : []);
         setPagination(
-          res.pagination || { page: 1, limit: 10, totalItems: 0, totalPages: 0 }
+          res.pagination || {
+            page: 1,
+            limit: 10,
+            totalItems: 0,
+            totalPages: 0,
+          },
         );
       } catch (err) {
-        if (err.name === 'AbortError') return;
-        setListError(err.message || 'Không thể tải danh sách hồ sơ.');
+        if (err.name === "AbortError") return;
+        setListError(err.message || "Không thể tải danh sách hồ sơ.");
       } finally {
         setLoadingList(false);
       }
     },
-    [campaignId, debouncedSearch, order, page, positionFilter, sortBy, statusFilter]
+    [
+      campaignId,
+      debouncedSearch,
+      order,
+      page,
+      positionFilter,
+      sortBy,
+      statusFilter,
+    ],
   );
 
   useEffect(() => {
@@ -163,9 +196,9 @@ export function ExecApplicationsPage() {
     try {
       const res = await apiRequest(`/applications/${applicationId}`);
       setDetail(res.data);
-      setInternalNotes(res.data?.internalNotes || '');
+      setInternalNotes(res.data?.internalNotes || "");
     } catch (err) {
-      setDetailError(err.message || 'Không thể tải chi tiết hồ sơ.');
+      setDetailError(err.message || "Không thể tải chi tiết hồ sơ.");
     } finally {
       setLoadingDetail(false);
     }
@@ -177,7 +210,7 @@ export function ExecApplicationsPage() {
     setBanner(null);
     try {
       const res = await apiRequest(`/applications/${detail.id}/screening`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: {
           status: nextStatus,
           internalNotes,
@@ -187,20 +220,29 @@ export function ExecApplicationsPage() {
 
       // Update only this application in place without reloading page
       setRows((prev) =>
-        prev.map((row) => (row.id === updated.id ? { ...row, status: updated.status } : row))
+        prev.map((row) =>
+          row.id === updated.id ? { ...row, status: updated.status } : row,
+        ),
       );
       setDetail((prev) =>
         prev
-          ? { ...prev, status: updated.status, internalNotes: updated.internalNotes }
-          : prev
+          ? {
+              ...prev,
+              status: updated.status,
+              internalNotes: updated.internalNotes,
+            }
+          : prev,
       );
       await loadMeta();
       setBanner({
-        type: 'success',
+        type: "success",
         text: `Đã cập nhật đơn ${updated.applicationCode} sang trạng thái ${updated.status}.`,
       });
     } catch (err) {
-      setBanner({ type: 'error', text: err.message || 'Không thể cập nhật trạng thái duyệt.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể cập nhật trạng thái duyệt.",
+      });
     } finally {
       setScreeningBusy(false);
     }
@@ -209,16 +251,22 @@ export function ExecApplicationsPage() {
   async function handleExportCsv() {
     setBanner(null);
     try {
-      const csvText = await exportApplications(campaignId, statusFilter || undefined);
-      const blob = new Blob([csvText], { type: 'text/csv; charset=utf-8' });
+      const csvText = await exportApplications(
+        campaignId,
+        statusFilter || undefined,
+      );
+      const blob = new Blob([csvText], { type: "text/csv; charset=utf-8" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
-      a.download = 'applications.csv';
+      a.download = "applications.csv";
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setBanner({ type: 'error', text: err.message || 'Không thể xuất file CSV.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể xuất file CSV.",
+      });
     }
   }
 
@@ -226,10 +274,13 @@ export function ExecApplicationsPage() {
     try {
       const blob = await getCv(applicationId);
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener,noreferrer');
+      window.open(url, "_blank", "noopener,noreferrer");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) {
-      setBanner({ type: 'error', text: err.message || `Không thể mở ${fileName}.` });
+      setBanner({
+        type: "error",
+        text: err.message || `Không thể mở ${fileName}.`,
+      });
     }
   }
 
@@ -239,11 +290,17 @@ export function ExecApplicationsPage() {
         <div>
           <h1>Duyệt hồ sơ ứng tuyển</h1>
           <p className="page-subtitle">
-            {campaign ? `${campaign.name} · Hạn nộp: ${String(campaign.applicationEndDate).slice(0, 10)}` : 'Quản lý và sàng lọc hồ sơ ứng viên.'}
+            {campaign
+              ? `${campaign.name} · Hạn nộp: ${String(campaign.applicationEndDate).slice(0, 10)}`
+              : "Quản lý và sàng lọc hồ sơ ứng viên."}
           </p>
         </div>
         <div className="page-actions">
-          <button type="button" className="btn btn-outline" onClick={handleExportCsv}>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={handleExportCsv}
+          >
             Xuất CSV
           </button>
           {campaignId && (
@@ -255,7 +312,10 @@ export function ExecApplicationsPage() {
             </Link>
           )}
           {stats.shortlisted > 0 ? (
-            <Link to={`/exec/schedule/${campaignId}`} className="btn btn-primary">
+            <Link
+              to={`/exec/schedule/${campaignId}`}
+              className="btn btn-primary"
+            >
               Continue to Interview Scheduling
             </Link>
           ) : (
@@ -268,8 +328,8 @@ export function ExecApplicationsPage() {
 
       {banner && (
         <div
-          className={`banner ${banner.type === 'error' ? 'banner-error' : 'banner-success'}`}
-          role={banner.type === 'error' ? 'alert' : 'status'}
+          className={`banner ${banner.type === "error" ? "banner-error" : "banner-success"}`}
+          role={banner.type === "error" ? "alert" : "status"}
         >
           {banner.text}
         </div>
@@ -299,12 +359,27 @@ export function ExecApplicationsPage() {
         <div className="form-grid form-grid-2">
           <div className="field">
             <label htmlFor="app-campaign">Chiến dịch</label>
-            <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+            <div
+              style={{
+                display: "flex",
+                gap: "var(--space-2)",
+                alignItems: "center",
+              }}
+            >
               {campaignsLoading ? (
                 <LoadingState message="Đang tải danh sách chiến dịch..." />
               ) : campaignsError ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                  <span className="field-hint" style={{ color: 'var(--color-error)' }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--space-2)",
+                  }}
+                >
+                  <span
+                    className="field-hint"
+                    style={{ color: "var(--color-error)" }}
+                  >
                     {campaignsError}
                   </span>
                   <button
@@ -399,7 +474,7 @@ export function ExecApplicationsPage() {
               id="app-sort"
               value={`${sortBy}:${order}`}
               onChange={(e) => {
-                const [nextSort, nextOrder] = e.target.value.split(':');
+                const [nextSort, nextOrder] = e.target.value.split(":");
                 setSortBy(nextSort);
                 setOrder(nextOrder);
                 setPage(1);
@@ -414,7 +489,9 @@ export function ExecApplicationsPage() {
         </div>
       </section>
 
-      <div className={`review-workspace ${selectedId ? 'review-workspace-split' : ''}`}>
+      <div
+        className={`review-workspace ${selectedId ? "review-workspace-split" : ""}`}
+      >
         <section className="panel" aria-label="Danh sách hồ sơ">
           <h2>Danh sách hồ sơ ({pagination.totalItems})</h2>
 
@@ -429,7 +506,12 @@ export function ExecApplicationsPage() {
             />
           ) : (
             <>
-              <div className="table-scroll" tabIndex={0} role="region" aria-label="Bảng hồ sơ">
+              <div
+                className="table-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Bảng hồ sơ"
+              >
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -454,7 +536,9 @@ export function ExecApplicationsPage() {
                         <td>{row.positionName}</td>
                         <td>{String(row.submittedAt).slice(0, 10)}</td>
                         <td>
-                          <span className={`badge badge-${row.status.toLowerCase()}`}>
+                          <span
+                            className={`badge badge-${row.status.toLowerCase()}`}
+                          >
                             {row.status}
                           </span>
                         </td>
@@ -502,7 +586,10 @@ export function ExecApplicationsPage() {
 
         {selectedId && (
           <aside className="drawer-panel" aria-label="Chi tiết hồ sơ ứng tuyển">
-            <div className="page-header" style={{ marginBottom: 'var(--space-3)' }}>
+            <div
+              className="page-header"
+              style={{ marginBottom: "var(--space-3)" }}
+            >
               <h2 style={{ margin: 0 }}>Chi tiết hồ sơ</h2>
               <button
                 type="button"
@@ -519,7 +606,10 @@ export function ExecApplicationsPage() {
             {loadingDetail ? (
               <LoadingState message="Đang tải chi tiết hồ sơ..." />
             ) : detailError ? (
-              <ErrorState message={detailError} onRetry={() => openDrawer(selectedId)} />
+              <ErrorState
+                message={detailError}
+                onRetry={() => openDrawer(selectedId)}
+              />
             ) : detail ? (
               <div>
                 <dl className="meta-grid">
@@ -540,19 +630,21 @@ export function ExecApplicationsPage() {
                   <div className="meta-item">
                     <dt>Trạng thái</dt>
                     <dd>
-                      <span className={`badge badge-${detail.status.toLowerCase()}`}>
+                      <span
+                        className={`badge badge-${detail.status.toLowerCase()}`}
+                      >
                         {detail.status}
                       </span>
                     </dd>
                   </div>
                 </dl>
 
-                <div style={{ marginBottom: 'var(--space-4)' }}>
+                <div style={{ marginBottom: "var(--space-4)" }}>
                   <h3>Thư động lực</h3>
                   <p style={{ margin: 0 }}>{detail.motivationStatement}</p>
                 </div>
 
-                <div style={{ marginBottom: 'var(--space-4)' }}>
+                <div style={{ marginBottom: "var(--space-4)" }}>
                   <h3>CV đính kèm (PDF)</h3>
                   <button
                     type="button"
@@ -563,8 +655,13 @@ export function ExecApplicationsPage() {
                   </button>
                 </div>
 
-                <div className="field" style={{ marginBottom: 'var(--space-4)' }}>
-                  <label htmlFor="drawer-notes">Ghi chú nội bộ (chỉ Executive thấy)</label>
+                <div
+                  className="field"
+                  style={{ marginBottom: "var(--space-4)" }}
+                >
+                  <label htmlFor="drawer-notes">
+                    Ghi chú nội bộ (chỉ Executive thấy)
+                  </label>
                   <textarea
                     id="drawer-notes"
                     value={internalNotes}
@@ -578,7 +675,7 @@ export function ExecApplicationsPage() {
                     type="button"
                     className="btn btn-success"
                     disabled={screeningBusy}
-                    onClick={() => handleDecision('SHORTLISTED')}
+                    onClick={() => handleDecision("SHORTLISTED")}
                   >
                     Shortlist Candidate
                   </button>
@@ -586,7 +683,7 @@ export function ExecApplicationsPage() {
                     type="button"
                     className="btn btn-danger"
                     disabled={screeningBusy}
-                    onClick={() => handleDecision('REJECTED')}
+                    onClick={() => handleDecision("REJECTED")}
                   >
                     Reject
                   </button>

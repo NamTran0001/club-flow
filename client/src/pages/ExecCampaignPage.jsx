@@ -1,27 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { apiRequest } from '../api/client.js';
-import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.jsx';
-import { AppLayout } from '../components/AppLayout.jsx';
-import './exec.css';
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { apiRequest } from "../api/client.js";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../components/DataStates.jsx";
+import { AppLayout } from "../components/AppLayout.jsx";
+import "./exec.css";
 
 function emptyPosition() {
   return {
     id: null,
-    name: '',
-    department: '',
+    name: "",
+    department: "",
     quota: 1,
-    description: '',
-    requirements: '',
+    description: "",
+    requirements: "",
   };
 }
 
 function toDateInput(iso) {
-  return iso ? String(iso).slice(0, 10) : '';
+  return iso ? String(iso).slice(0, 10) : "";
 }
 
 function toTimeInput(iso) {
-  return iso ? String(iso).slice(11, 16) : '';
+  return iso ? String(iso).slice(11, 16) : "";
 }
 
 export function ExecCampaignPage() {
@@ -31,27 +35,27 @@ export function ExecCampaignPage() {
 
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState(null);
-  const [status, setStatus] = useState('DRAFT');
+  const [status, setStatus] = useState("DRAFT");
   const [form, setForm] = useState({
-    name: '',
-    clubName: '',
-    description: '',
-    instructions: '',
-    applicationStartDate: '',
-    applicationEndDate: '',
-    interviewDate: '',
+    name: "",
+    clubName: "",
+    description: "",
+    instructions: "",
+    applicationStartDate: "",
+    applicationEndDate: "",
+    interviewDate: "",
   });
   const [positions, setPositions] = useState([emptyPosition()]);
   const [deletedPositionIds, setDeletedPositionIds] = useState([]);
   const [slots, setSlots] = useState([]);
-  const [newSlot, setNewSlot] = useState({ start: '09:00', end: '09:20' });
+  const [newSlot, setNewSlot] = useState({ start: "09:00", end: "09:20" });
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [banner, setBanner] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const isReadOnly = isEdit && status !== 'DRAFT';
+  const isReadOnly = isEdit && status !== "DRAFT";
 
   const loadCampaign = useCallback(async () => {
     if (!isEdit) return;
@@ -65,30 +69,30 @@ export function ExecCampaignPage() {
       const c = campRes.data;
       setStatus(c.status);
       setForm({
-        name: c.name || '',
-        clubName: c.clubName || '',
-        description: c.description || '',
-        instructions: c.instructions || '',
+        name: c.name || "",
+        clubName: c.clubName || "",
+        description: c.description || "",
+        instructions: c.instructions || "",
         applicationStartDate: toDateInput(c.applicationStartDate),
         applicationEndDate: toDateInput(c.applicationEndDate),
-        interviewDate: c.interviewDate || '',
+        interviewDate: c.interviewDate || "",
       });
       setPositions(
         Array.isArray(c.positions) && c.positions.length > 0
           ? c.positions.map((p) => ({
               id: p.id,
-              name: p.name || '',
-              department: p.department || '',
+              name: p.name || "",
+              department: p.department || "",
               quota: Number(p.quota) || 1,
-              description: p.description || '',
-              requirements: p.requirements || '',
+              description: p.description || "",
+              requirements: p.requirements || "",
             }))
-          : []
+          : [],
       );
       setDeletedPositionIds([]);
       setSlots(Array.isArray(slotsRes.data) ? slotsRes.data : []);
     } catch (err) {
-      setLoadError(err.message || 'Không thể tải thông tin chiến dịch.');
+      setLoadError(err.message || "Không thể tải thông tin chiến dịch.");
     } finally {
       setLoading(false);
     }
@@ -100,43 +104,50 @@ export function ExecCampaignPage() {
     } else {
       setLoading(false);
       setLoadError(null);
-      setStatus('DRAFT');
+      setStatus("DRAFT");
     }
   }, [isEdit, loadCampaign]);
 
   function validateForm() {
     const errors = {};
-    if (!form.name.trim()) errors.name = 'Vui lòng nhập tên chiến dịch.';
-    if (!form.clubName.trim()) errors.clubName = 'Vui lòng nhập tên câu lạc bộ.';
-    if (!form.applicationStartDate) errors.applicationStartDate = 'Vui lòng chọn ngày mở đơn.';
-    if (!form.applicationEndDate) errors.applicationEndDate = 'Vui lòng chọn ngày đóng đơn.';
-    if (!form.interviewDate) errors.interviewDate = 'Vui lòng chọn ngày phỏng vấn.';
+    if (!form.name.trim()) errors.name = "Vui lòng nhập tên chiến dịch.";
+    if (!form.clubName.trim())
+      errors.clubName = "Vui lòng nhập tên câu lạc bộ.";
+    if (!form.applicationStartDate)
+      errors.applicationStartDate = "Vui lòng chọn ngày mở đơn.";
+    if (!form.applicationEndDate)
+      errors.applicationEndDate = "Vui lòng chọn ngày đóng đơn.";
+    if (!form.interviewDate)
+      errors.interviewDate = "Vui lòng chọn ngày phỏng vấn.";
 
     if (
       form.applicationStartDate &&
       form.applicationEndDate &&
       form.applicationEndDate <= form.applicationStartDate
     ) {
-      errors.applicationEndDate = 'Ngày đóng đơn phải sau ngày mở đơn.';
+      errors.applicationEndDate = "Ngày đóng đơn phải sau ngày mở đơn.";
     }
     if (
       form.applicationEndDate &&
       form.interviewDate &&
       form.interviewDate <= form.applicationEndDate
     ) {
-      errors.interviewDate = 'Ngày phỏng vấn phải sau ngày đóng đơn.';
+      errors.interviewDate = "Ngày phỏng vấn phải sau ngày đóng đơn.";
     }
 
     if (positions.length === 0) {
-      errors.positions = 'Cần có ít nhất một vị trí tuyển dụng.';
+      errors.positions = "Cần có ít nhất một vị trí tuyển dụng.";
     } else {
       positions.forEach((pos, idx) => {
-        if (!pos.name.trim()) errors[`positions[${idx}].name`] = 'Vui lòng nhập tên vị trí.';
+        if (!pos.name.trim())
+          errors[`positions[${idx}].name`] = "Vui lòng nhập tên vị trí.";
         if (!pos.department.trim())
-          errors[`positions[${idx}].department`] = 'Vui lòng nhập tên ban / bộ phận.';
+          errors[`positions[${idx}].department`] =
+            "Vui lòng nhập tên ban / bộ phận.";
         const q = Number(pos.quota);
         if (!Number.isInteger(q) || q < 1 || q > 100) {
-          errors[`positions[${idx}].quota`] = 'Chỉ tiêu phải là số nguyên từ 1 đến 100.';
+          errors[`positions[${idx}].quota`] =
+            "Chỉ tiêu phải là số nguyên từ 1 đến 100.";
         }
       });
     }
@@ -155,7 +166,9 @@ export function ExecCampaignPage() {
 
   function updatePosition(index, key, value) {
     setPositions((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, [key]: value } : item))
+      prev.map((item, idx) =>
+        idx === index ? { ...item, [key]: value } : item,
+      ),
     );
     const errKey = `positions[${index}].${key}`;
     setFieldErrors((prev) => {
@@ -195,8 +208,8 @@ export function ExecCampaignPage() {
     };
 
     if (!isEdit) {
-      const res = await apiRequest('/campaigns', {
-        method: 'POST',
+      const res = await apiRequest("/campaigns", {
+        method: "POST",
         body: {
           ...payloadBase,
           positions: positions.map((p) => ({
@@ -212,13 +225,13 @@ export function ExecCampaignPage() {
     }
 
     await apiRequest(`/campaigns/${campaignId}`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: payloadBase,
     });
 
     for (const delId of deletedPositionIds) {
       await apiRequest(`/campaigns/${campaignId}/positions/${delId}`, {
-        method: 'DELETE',
+        method: "DELETE",
       });
     }
 
@@ -232,12 +245,12 @@ export function ExecCampaignPage() {
       };
       if (pos.id) {
         await apiRequest(`/campaigns/${campaignId}/positions/${pos.id}`, {
-          method: 'PATCH',
+          method: "PATCH",
           body: posBody,
         });
       } else {
         await apiRequest(`/campaigns/${campaignId}/positions`, {
-          method: 'POST',
+          method: "POST",
           body: posBody,
         });
       }
@@ -253,24 +266,33 @@ export function ExecCampaignPage() {
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setBanner({ type: 'error', text: 'Vui lòng kiểm tra lại các trường bị lỗi bên dưới.' });
+      setBanner({
+        type: "error",
+        text: "Vui lòng kiểm tra lại các trường bị lỗi bên dưới.",
+      });
       return;
     }
     setSubmitting(true);
     try {
       const saved = await saveDraftAndReturnId();
       setFieldErrors({});
-      setBanner({ type: 'success', text: 'Đã lưu bản nháp chiến dịch thành công.' });
+      setBanner({
+        type: "success",
+        text: "Đã lưu bản nháp chiến dịch thành công.",
+      });
       if (!isEdit && saved?.id) {
         navigate(`/exec/campaigns/${saved.id}/edit`, { replace: true });
       } else {
         await loadCampaign();
       }
     } catch (err) {
-      if (err.details && typeof err.details === 'object') {
+      if (err.details && typeof err.details === "object") {
         setFieldErrors(err.details);
       }
-      setBanner({ type: 'error', text: err.message || 'Không thể lưu chiến dịch.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể lưu chiến dịch.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -281,48 +303,60 @@ export function ExecCampaignPage() {
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setBanner({ type: 'error', text: 'Không thể xuất bản vì còn trường thiếu hoặc ngày không hợp lệ.' });
+      setBanner({
+        type: "error",
+        text: "Không thể xuất bản vì còn trường thiếu hoặc ngày không hợp lệ.",
+      });
       return;
     }
     setSubmitting(true);
     try {
       const saved = await saveDraftAndReturnId();
       const targetId = saved?.id || campaignId;
-      await apiRequest(`/campaigns/${targetId}/open`, { method: 'POST' });
-      setStatus('OPEN');
+      await apiRequest(`/campaigns/${targetId}/open`, { method: "POST" });
+      setStatus("OPEN");
       setFieldErrors({});
-      setBanner({ type: 'success', text: 'Chiến dịch đã được xuất bản (OPEN).' });
+      setBanner({
+        type: "success",
+        text: "Chiến dịch đã được xuất bản (OPEN).",
+      });
       if (!isEdit && targetId) {
         navigate(`/exec/campaigns/${targetId}/edit`, { replace: true });
       } else {
         await loadCampaign();
       }
     } catch (err) {
-      if (err.details && typeof err.details === 'object') {
+      if (err.details && typeof err.details === "object") {
         setFieldErrors(err.details);
       }
-      setBanner({ type: 'error', text: err.message || 'Không thể xuất bản chiến dịch.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể xuất bản chiến dịch.",
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleClose() {
-    if (!isEdit || status !== 'OPEN') return;
+    if (!isEdit || status !== "OPEN") return;
     const confirmed = window.confirm(
-      'Đóng chiến dịch này? Ứng viên sẽ không thể nộp hồ sơ nữa và bạn có thể tiến hành xác nhận lịch phỏng vấn.'
+      "Đóng chiến dịch này? Ứng viên sẽ không thể nộp hồ sơ nữa và bạn có thể tiến hành xác nhận lịch phỏng vấn.",
     );
     if (!confirmed) return;
     setBanner(null);
     setSubmitting(true);
     try {
-      await apiRequest(`/campaigns/${campaignId}/close`, { method: 'POST' });
-      setStatus('CLOSED');
+      await apiRequest(`/campaigns/${campaignId}/close`, { method: "POST" });
+      setStatus("CLOSED");
       setFieldErrors({});
-      setBanner({ type: 'success', text: 'Đã đóng chiến dịch (CLOSED).' });
+      setBanner({ type: "success", text: "Đã đóng chiến dịch (CLOSED)." });
       await loadCampaign();
     } catch (err) {
-      setBanner({ type: 'error', text: err.message || 'Không thể đóng chiến dịch.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể đóng chiến dịch.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -334,7 +368,7 @@ export function ExecCampaignPage() {
     setSubmitting(true);
     try {
       const res = await apiRequest(`/campaigns/${campaignId}/slots`, {
-        method: 'POST',
+        method: "POST",
         body: {
           slots: [
             {
@@ -345,9 +379,12 @@ export function ExecCampaignPage() {
         },
       });
       setSlots((prev) => [...prev, ...(res.data || [])]);
-      setBanner({ type: 'success', text: 'Đã thêm khung giờ phỏng vấn.' });
+      setBanner({ type: "success", text: "Đã thêm khung giờ phỏng vấn." });
     } catch (err) {
-      setBanner({ type: 'error', text: err.message || 'Không thể thêm khung giờ.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể thêm khung giờ.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -358,32 +395,54 @@ export function ExecCampaignPage() {
     setSubmitting(true);
     setBanner(null);
     try {
-      await apiRequest(`/campaigns/${campaignId}/slots/${slotId}`, { method: 'DELETE' });
+      await apiRequest(`/campaigns/${campaignId}/slots/${slotId}`, {
+        method: "DELETE",
+      });
       setSlots((prev) => prev.filter((s) => s.id !== slotId));
-      setBanner({ type: 'success', text: 'Đã xóa khung giờ phỏng vấn.' });
+      setBanner({ type: "success", text: "Đã xóa khung giờ phỏng vấn." });
     } catch (err) {
-      setBanner({ type: 'error', text: err.message || 'Không thể xóa khung giờ.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể xóa khung giờ.",
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
-  if (loading) return <AppLayout><LoadingState message="Đang tải cấu hình chiến dịch..." /></AppLayout>;
-  if (loadError) return <AppLayout><ErrorState message={loadError} onRetry={loadCampaign} /></AppLayout>;
+  if (loading)
+    return (
+      <AppLayout>
+        <LoadingState message="Đang tải cấu hình chiến dịch..." />
+      </AppLayout>
+    );
+  if (loadError)
+    return (
+      <AppLayout>
+        <ErrorState message={loadError} onRetry={loadCampaign} />
+      </AppLayout>
+    );
 
   return (
     <AppLayout>
       <div className="page-header">
         <div>
-          <h1>{isEdit ? 'Cấu hình chiến dịch tuyển thành viên' : 'Tạo chiến dịch tuyển thành viên'}</h1>
+          <h1>
+            {isEdit
+              ? "Cấu hình chiến dịch tuyển thành viên"
+              : "Tạo chiến dịch tuyển thành viên"}
+          </h1>
           <p className="page-subtitle">
-            Trạng thái hiện tại: <span className={`badge badge-${status.toLowerCase()}`}>{status}</span>
+            Trạng thái hiện tại:{" "}
+            <span className={`badge badge-${status.toLowerCase()}`}>
+              {status}
+            </span>
           </p>
         </div>
         <div className="page-actions">
           {isEdit && (
             <>
-              {status === 'OPEN' && (
+              {status === "OPEN" && (
                 <button
                   type="button"
                   className="btn btn-danger"
@@ -393,7 +452,10 @@ export function ExecCampaignPage() {
                   Đóng chiến dịch
                 </button>
               )}
-              <Link to={`/exec/campaigns/${campaignId}/interviewers`} className="btn btn-outline">
+              <Link
+                to={`/exec/campaigns/${campaignId}/interviewers`}
+                className="btn btn-outline"
+              >
                 Thiết lập phỏng vấn
               </Link>
               <Link to="/exec/applications" className="btn btn-outline">
@@ -406,14 +468,15 @@ export function ExecCampaignPage() {
 
       {isReadOnly && (
         <div className="banner banner-warn" role="status">
-          Chiến dịch đang ở trạng thái <strong>{status}</strong> nên chế độ chỉnh sửa đã được khóa (chỉ đọc).
+          Chiến dịch đang ở trạng thái <strong>{status}</strong> nên chế độ
+          chỉnh sửa đã được khóa (chỉ đọc).
         </div>
       )}
 
       {banner && (
         <div
-          className={`banner ${banner.type === 'error' ? 'banner-error' : 'banner-success'}`}
-          role={banner.type === 'error' ? 'alert' : 'status'}
+          className={`banner ${banner.type === "error" ? "banner-error" : "banner-success"}`}
+          role={banner.type === "error" ? "alert" : "status"}
         >
           {banner.text}
         </div>
@@ -431,8 +494,10 @@ export function ExecCampaignPage() {
                 value={form.name}
                 disabled={isReadOnly || submitting}
                 aria-invalid={Boolean(fieldErrors.name)}
-                aria-describedby={fieldErrors.name ? 'camp-name-err' : undefined}
-                onChange={(e) => updateField('name', e.target.value)}
+                aria-describedby={
+                  fieldErrors.name ? "camp-name-err" : undefined
+                }
+                onChange={(e) => updateField("name", e.target.value)}
               />
               {fieldErrors.name && (
                 <p id="camp-name-err" className="field-error">
@@ -449,8 +514,10 @@ export function ExecCampaignPage() {
                 value={form.clubName}
                 disabled={isReadOnly || submitting}
                 aria-invalid={Boolean(fieldErrors.clubName)}
-                aria-describedby={fieldErrors.clubName ? 'camp-club-err' : undefined}
-                onChange={(e) => updateField('clubName', e.target.value)}
+                aria-describedby={
+                  fieldErrors.clubName ? "camp-club-err" : undefined
+                }
+                onChange={(e) => updateField("clubName", e.target.value)}
               />
               {fieldErrors.clubName && (
                 <p id="camp-club-err" className="field-error">
@@ -467,8 +534,14 @@ export function ExecCampaignPage() {
                 value={form.applicationStartDate}
                 disabled={isReadOnly || submitting}
                 aria-invalid={Boolean(fieldErrors.applicationStartDate)}
-                aria-describedby={fieldErrors.applicationStartDate ? 'camp-start-err' : undefined}
-                onChange={(e) => updateField('applicationStartDate', e.target.value)}
+                aria-describedby={
+                  fieldErrors.applicationStartDate
+                    ? "camp-start-err"
+                    : undefined
+                }
+                onChange={(e) =>
+                  updateField("applicationStartDate", e.target.value)
+                }
               />
               {fieldErrors.applicationStartDate && (
                 <p id="camp-start-err" className="field-error">
@@ -485,8 +558,12 @@ export function ExecCampaignPage() {
                 value={form.applicationEndDate}
                 disabled={isReadOnly || submitting}
                 aria-invalid={Boolean(fieldErrors.applicationEndDate)}
-                aria-describedby={fieldErrors.applicationEndDate ? 'camp-end-err' : undefined}
-                onChange={(e) => updateField('applicationEndDate', e.target.value)}
+                aria-describedby={
+                  fieldErrors.applicationEndDate ? "camp-end-err" : undefined
+                }
+                onChange={(e) =>
+                  updateField("applicationEndDate", e.target.value)
+                }
               />
               {fieldErrors.applicationEndDate && (
                 <p id="camp-end-err" className="field-error">
@@ -503,8 +580,10 @@ export function ExecCampaignPage() {
                 value={form.interviewDate}
                 disabled={isReadOnly || submitting}
                 aria-invalid={Boolean(fieldErrors.interviewDate)}
-                aria-describedby={fieldErrors.interviewDate ? 'camp-interview-err' : undefined}
-                onChange={(e) => updateField('interviewDate', e.target.value)}
+                aria-describedby={
+                  fieldErrors.interviewDate ? "camp-interview-err" : undefined
+                }
+                onChange={(e) => updateField("interviewDate", e.target.value)}
               />
               {fieldErrors.interviewDate && (
                 <p id="camp-interview-err" className="field-error">
@@ -514,14 +593,14 @@ export function ExecCampaignPage() {
             </div>
           </div>
 
-          <div className="form-grid" style={{ marginTop: 'var(--space-4)' }}>
+          <div className="form-grid" style={{ marginTop: "var(--space-4)" }}>
             <div className="field">
               <label htmlFor="camp-desc">Mô tả chiến dịch</label>
               <textarea
                 id="camp-desc"
                 value={form.description}
                 disabled={isReadOnly || submitting}
-                onChange={(e) => updateField('description', e.target.value)}
+                onChange={(e) => updateField("description", e.target.value)}
               />
             </div>
 
@@ -531,7 +610,7 @@ export function ExecCampaignPage() {
                 id="camp-inst"
                 value={form.instructions}
                 disabled={isReadOnly || submitting}
-                onChange={(e) => updateField('instructions', e.target.value)}
+                onChange={(e) => updateField("instructions", e.target.value)}
               />
             </div>
           </div>
@@ -540,7 +619,10 @@ export function ExecCampaignPage() {
         <section className="panel">
           <h2>02 · Các ban và vị trí tuyển dụng</h2>
           {fieldErrors.positions && (
-            <p className="field-error" style={{ marginBottom: 'var(--space-3)' }}>
+            <p
+              className="field-error"
+              style={{ marginBottom: "var(--space-3)" }}
+            >
               {fieldErrors.positions}
             </p>
           )}
@@ -553,7 +635,10 @@ export function ExecCampaignPage() {
           ) : (
             <div className="positions-grid">
               {positions.map((pos, idx) => (
-                <fieldset className="position-card" key={pos.id || `new-${idx}`}>
+                <fieldset
+                  className="position-card"
+                  key={pos.id || `new-${idx}`}
+                >
                   <legend>Vị trí #{idx + 1}</legend>
 
                   <div className="field">
@@ -563,13 +648,17 @@ export function ExecCampaignPage() {
                       type="text"
                       value={pos.department}
                       disabled={isReadOnly || submitting}
-                      aria-invalid={Boolean(fieldErrors[`positions[${idx}].department`])}
+                      aria-invalid={Boolean(
+                        fieldErrors[`positions[${idx}].department`],
+                      )}
                       aria-describedby={
                         fieldErrors[`positions[${idx}].department`]
                           ? `pos-dept-err-${idx}`
                           : undefined
                       }
-                      onChange={(e) => updatePosition(idx, 'department', e.target.value)}
+                      onChange={(e) =>
+                        updatePosition(idx, "department", e.target.value)
+                      }
                     />
                     {fieldErrors[`positions[${idx}].department`] && (
                       <p id={`pos-dept-err-${idx}`} className="field-error">
@@ -585,11 +674,17 @@ export function ExecCampaignPage() {
                       type="text"
                       value={pos.name}
                       disabled={isReadOnly || submitting}
-                      aria-invalid={Boolean(fieldErrors[`positions[${idx}].name`])}
+                      aria-invalid={Boolean(
+                        fieldErrors[`positions[${idx}].name`],
+                      )}
                       aria-describedby={
-                        fieldErrors[`positions[${idx}].name`] ? `pos-name-err-${idx}` : undefined
+                        fieldErrors[`positions[${idx}].name`]
+                          ? `pos-name-err-${idx}`
+                          : undefined
                       }
-                      onChange={(e) => updatePosition(idx, 'name', e.target.value)}
+                      onChange={(e) =>
+                        updatePosition(idx, "name", e.target.value)
+                      }
                     />
                     {fieldErrors[`positions[${idx}].name`] && (
                       <p id={`pos-name-err-${idx}`} className="field-error">
@@ -607,11 +702,17 @@ export function ExecCampaignPage() {
                       max="100"
                       value={pos.quota}
                       disabled={isReadOnly || submitting}
-                      aria-invalid={Boolean(fieldErrors[`positions[${idx}].quota`])}
+                      aria-invalid={Boolean(
+                        fieldErrors[`positions[${idx}].quota`],
+                      )}
                       aria-describedby={
-                        fieldErrors[`positions[${idx}].quota`] ? `pos-quota-err-${idx}` : undefined
+                        fieldErrors[`positions[${idx}].quota`]
+                          ? `pos-quota-err-${idx}`
+                          : undefined
                       }
-                      onChange={(e) => updatePosition(idx, 'quota', Number(e.target.value))}
+                      onChange={(e) =>
+                        updatePosition(idx, "quota", Number(e.target.value))
+                      }
                     />
                     {fieldErrors[`positions[${idx}].quota`] && (
                       <p id={`pos-quota-err-${idx}`} className="field-error">
@@ -626,7 +727,9 @@ export function ExecCampaignPage() {
                       id={`pos-desc-${idx}`}
                       value={pos.description}
                       disabled={isReadOnly || submitting}
-                      onChange={(e) => updatePosition(idx, 'description', e.target.value)}
+                      onChange={(e) =>
+                        updatePosition(idx, "description", e.target.value)
+                      }
                     />
                   </div>
 
@@ -636,7 +739,9 @@ export function ExecCampaignPage() {
                       id={`pos-req-${idx}`}
                       value={pos.requirements}
                       disabled={isReadOnly || submitting}
-                      onChange={(e) => updatePosition(idx, 'requirements', e.target.value)}
+                      onChange={(e) =>
+                        updatePosition(idx, "requirements", e.target.value)
+                      }
                     />
                   </div>
 
@@ -678,7 +783,7 @@ export function ExecCampaignPage() {
                 />
                 {isReadOnly && (
                   <div className="banner banner-warn" role="status">
-                    Chỉ có thể thêm khung giờ khi chiến dịch ở trạng thái{' '}
+                    Chỉ có thể thêm khung giờ khi chiến dịch ở trạng thái{" "}
                     <strong>DRAFT</strong> (bản nháp). Hãy chỉnh sửa chiến dịch
                     khi đang là bản nháp trước khi xuất bản.
                   </div>
@@ -689,8 +794,8 @@ export function ExecCampaignPage() {
                 {slots.map((slot) => (
                   <div className="slot-row" key={slot.id}>
                     <p style={{ margin: 0 }}>
-                      <strong>{toDateInput(slot.startTime)}</strong> · {toTimeInput(slot.startTime)}–
-                      {toTimeInput(slot.endTime)}
+                      <strong>{toDateInput(slot.startTime)}</strong> ·{" "}
+                      {toTimeInput(slot.startTime)}–{toTimeInput(slot.endTime)}
                     </p>
                     <span className="field-hint">{slot.id}</span>
                     {!isReadOnly && (
@@ -708,22 +813,28 @@ export function ExecCampaignPage() {
               </div>
             )}
             {isReadOnly && (
-              <div className="banner banner-warn" role="status" style={{ marginTop: 'var(--space-3)' }}>
-                Chỉ có thể thêm khung giờ khi chiến dịch ở trạng thái{' '}
+              <div
+                className="banner banner-warn"
+                role="status"
+                style={{ marginTop: "var(--space-3)" }}
+              >
+                Chỉ có thể thêm khung giờ khi chiến dịch ở trạng thái{" "}
                 <strong>DRAFT</strong> (bản nháp). Hãy chỉnh sửa chiến dịch khi
                 đang là bản nháp trước khi xuất bản.
               </div>
             )}
 
             {!isReadOnly && (
-              <div className="slot-row" style={{ marginTop: 'var(--space-4)' }}>
+              <div className="slot-row" style={{ marginTop: "var(--space-4)" }}>
                 <div className="field">
                   <label htmlFor="new-slot-start">Giờ bắt đầu</label>
                   <input
                     id="new-slot-start"
                     type="time"
                     value={newSlot.start}
-                    onChange={(e) => setNewSlot((p) => ({ ...p, start: e.target.value }))}
+                    onChange={(e) =>
+                      setNewSlot((p) => ({ ...p, start: e.target.value }))
+                    }
                   />
                 </div>
                 <div className="field">
@@ -732,7 +843,9 @@ export function ExecCampaignPage() {
                     id="new-slot-end"
                     type="time"
                     value={newSlot.end}
-                    onChange={(e) => setNewSlot((p) => ({ ...p, end: e.target.value }))}
+                    onChange={(e) =>
+                      setNewSlot((p) => ({ ...p, end: e.target.value }))
+                    }
                   />
                 </div>
                 <button
@@ -763,7 +876,7 @@ export function ExecCampaignPage() {
               className="btn btn-outline"
               onClick={() => setPreviewOpen((v) => !v)}
             >
-              {previewOpen ? 'Đóng xem trước' : 'Preview Campaign'}
+              {previewOpen ? "Đóng xem trước" : "Preview Campaign"}
             </button>
             <button
               type="button"
@@ -780,10 +893,12 @@ export function ExecCampaignPage() {
       {previewOpen && (
         <section className="panel" aria-label="Xem trước chiến dịch">
           <h2>Xem trước hiển thị cho ứng viên</h2>
-          <h3>{form.name || '(Chưa nhập tên chiến dịch)'}</h3>
+          <h3>{form.name || "(Chưa nhập tên chiến dịch)"}</h3>
           <p className="page-subtitle">
-            {form.clubName || '(Chưa nhập CLB)'} · Nhận đơn: {form.applicationStartDate || '—'} đến{' '}
-            {form.applicationEndDate || '—'} · Phỏng vấn: {form.interviewDate || '—'}
+            {form.clubName || "(Chưa nhập CLB)"} · Nhận đơn:{" "}
+            {form.applicationStartDate || "—"} đến{" "}
+            {form.applicationEndDate || "—"} · Phỏng vấn:{" "}
+            {form.interviewDate || "—"}
           </p>
           <p>{form.description}</p>
           <p>
@@ -794,7 +909,7 @@ export function ExecCampaignPage() {
               <li key={p.id || idx}>
                 <strong>
                   {p.department} — {p.name}
-                </strong>{' '}
+                </strong>{" "}
                 (Chỉ tiêu: {p.quota}): {p.requirements}
               </li>
             ))}
