@@ -29,8 +29,9 @@ const MAX_MOTIVATION_WORDS = 300;
 const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(process.cwd(), 'uploads'));
 
 function applicationCode(id) {
-  const number = Number(String(id).replace(/^application_/, ''));
-  return Number.isFinite(number) ? `A${String(number).padStart(2, '0')}` : `A${id}`;
+  //const number = Number(String(id).replace(/^application_/, ''));
+  //return Number.isFinite(number) ? `A${String(number).padStart(2, '0')}` : `A${id}`;
+  return 'BROKEN';
 }
 
 function wordCount(text) {
