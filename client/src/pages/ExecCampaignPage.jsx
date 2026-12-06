@@ -671,10 +671,19 @@ export function ExecCampaignPage() {
           <section className="panel">
             <h2>03 · Khung giờ phỏng vấn của CLB</h2>
             {slots.length === 0 ? (
-              <EmptyState
-                title="Chưa có khung giờ phỏng vấn"
-                message="Thêm các khung giờ để ứng viên chọn khi nộp hồ sơ."
-              />
+              <>
+                <EmptyState
+                  title="Chưa có khung giờ phỏng vấn"
+                  message="Thêm các khung giờ để ứng viên chọn khi nộp hồ sơ."
+                />
+                {isReadOnly && (
+                  <div className="banner banner-warn" role="status">
+                    Chỉ có thể thêm khung giờ khi chiến dịch ở trạng thái{' '}
+                    <strong>DRAFT</strong> (bản nháp). Hãy chỉnh sửa chiến dịch
+                    khi đang là bản nháp trước khi xuất bản.
+                  </div>
+                )}
+              </>
             ) : (
               <div>
                 {slots.map((slot) => (
@@ -696,6 +705,13 @@ export function ExecCampaignPage() {
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+            {isReadOnly && (
+              <div className="banner banner-warn" role="status" style={{ marginTop: 'var(--space-3)' }}>
+                Chỉ có thể thêm khung giờ khi chiến dịch ở trạng thái{' '}
+                <strong>DRAFT</strong> (bản nháp). Hãy chỉnh sửa chiến dịch khi
+                đang là bản nháp trước khi xuất bản.
               </div>
             )}
 

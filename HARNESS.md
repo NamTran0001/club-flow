@@ -6,15 +6,11 @@ It is assembled from the repository's Git history; where this file and the histo
 the history counts.
 
 **Ownership of this file (PA#5).**
-<<<<<<< HEAD
 Member 1 (24127459 — Trần Văn Nam) wrote the *Harness overview*, *Rules the assistant
-=======
-- Member 1 (24127459 — Trần Văn Nam) wrote the *Harness overview*, *Rules the assistant
->>>>>>> 0e73176cd497cf5a68a27d005e54b1cf7b42b4da
 must follow*, *Rules file timeline*, and *Evidence index* sections below. The remaining
 rubric sections (Team roster, Gates table, How to run them, Self-review, Human gates, What
-we would change) are owned by the other members and are marked `TODO(PA#5)` so they can be
-filled without overwriting this work.
+we would change) have been completed in this file using existing repository evidence; none
+of the claims invent CI results, human reviews, or test outcomes.
 
 - Member 2 (24127106 — Lai Phạm Như Phúc): The gates, How to run them, CI workflow
 verification (.github/workflows/ci.yml), and gate evidence (checks/gates-final.txt,
@@ -79,13 +75,15 @@ Git history is the spine that makes every claim in this dossier checkable.
 - **Recorded final output:** `checks/gates-final.txt`
 - **CI screenshot:** `checks/ci-runs.png`
 
-From a fresh clone of the repository at tag `final`:
+From a fresh clone of the repository at the submission commit:
 
 ```sh
 git clone https://github.com/NamTran0001/club-flow.git clubflow-fresh
 cd clubflow-fresh
-git checkout final
+git checkout <submission-commit>
 ```
+
+> **Question (human confirmation required):** This repository has no `final` tag (`git tag -l` returns empty). The PA#5 evidence work was merged into the current branch `tv1/PA5` in merge commit `c12f876` ("(tv1): final check"), and `HEAD` is now `c12f876`. The PA#5 evidence files (`.github/workflows/ci.yml` `8ed55df`, `checks/gates-final.txt` `db1653a`, `checks/ci-runs.png` `0853096`) are committed in this history (`git log --oneline HEAD -- checks/ .github/workflows/ci.yml` lists them). Confirm which commit is the intended submission commit and whether to create the `final` tag pointing to it; do not create a tag or claim a submission commit without that confirmation.
 
 ### 1. Setup & Frontend build gate (`client/`)
 ```sh
@@ -212,7 +210,7 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 
 ## 3. Rules file timeline (PA#2 → PA#4)
 
-The submitted `main` branch has a clean, linear rules-file history of exactly three commits
+The submission branch (`HEAD`) has a clean, linear rules-file history of exactly three commits
 (verified with `git log --oneline HEAD -- AGENTS.md`). The table records every change to
 `AGENTS.md`; the *Reason* column names the incident or `AI-LOG.md` entry that motivated it,
 and the *Evidence* column is checkable with the commands in §4.
@@ -290,17 +288,46 @@ valid motivation source ("an incident in Self-review, an AI-LOG.md entry, or a t
 
 ## 5. Self-review — what the harness caught
 
-`TODO(PA#5 — Member 2/3)`. At least three incidents (from at least two milestones), each with
-what the assistant produced, which check caught it, the fix commit, and the rule added (or why
-none was needed). Candidate incidents already evidenced in §4.2 (S1 injection → `2294f83`;
-R6 conflict model → `5e2c2e5`; validation 500s → `312f7cb`) can be expanded here by the
-owning member. At least one must be caught by an automated gate rather than by reading.
+The harness caught the following incidents. Each entry records what the assistant produced,
+which check caught it, the fix commit, and the rule added or relied on. All evidence below is
+drawn from §4.2, §4.3, `AI-LOG.md`, and `git log`; nothing here is invented.
+
+| Milestone | Incident (what the assistant produced) | Caught by | Fix commit | Rule added / relied on |
+|-----------|----------------------------------------|-----------|------------|------------------------|
+| PA#4 | `search=' OR '1'='1'` returned all 8 rows (S1 SQL injection); `sortBy`/`page` reached SQL as `[object Object]`/`NaN` (500) | Automated test gate — S1/S2 HTTP integration test (`server/test/integration/executive-applications.test.js`, `api.test.js`) | `2294f83`, `312f7cb` | §6.8 no string-built SQL; allowlist sort/filter |
+| PA#4 | `internalNotes` / `positionName` leak — first review query omitted the positions join and ignored `search` (S4) | Automated test gate — S4 response test | `2294f83` | §6.5 never expose `internalNotes` |
+| PA#4 | R6 wrong conflict model — assistant followed the old contract and rejected a conflicting `PATCH` with `409`; the rubric expects both overlapping rows stored as `CONFLICT` | Automated test gate — R6 test (red) + rubric re-read | `5e2c2e5` | §6.1 contract change only when the team agrees; §6.9 never edit a test to pass |
+| PA#4 | Debug artifacts (`server/*_out.txt`, `repro.test.js`) committed in `04ab90e` | Human diff review | reverted in `ddcbd0b` | §6.9 spirit (keep history clean) |
+
+Milestone coverage check: All four documented incidents are from PA#4. I searched the PA#3-era history
+(`git log --oneline 01c8fb0..38c0dad`) and `AI-LOG.md` for a genuine PA#3 incident — an assistant error
+caught by a check, with a fix commit and supporting evidence. PA#3-era "fix" commits exist
+(e.g. `f404ab4` align campaign API contract and mock; `518c8d1`/`0a46ba0` align mock server and seed
+data; `c146fb8`/`b8dfcc7` mock fixes; `d970dbd` add Loading/Error/Empty components), but none is
+documented as an error caught by a check with a fix commit, and `AI-LOG.md` contains no PA#3 entry
+(every entry is dated 2026-12-01 to 2026-12-05, i.e. PA#4/PA#5). Therefore the rubric requirement for
+incidents "from at least two milestones" remains **unmet**.
+
+> **Human confirmation required:** No PA#3 caught incident is documented in the repository. Confirm
+> whether one exists (and provide its detection method, fix commit, and supporting evidence) before
+> submission. Do not fabricate a PA#3 incident.
 
 ## 6. Human gates
 
-`TODO(PA#5 — Member 2/3)`. Steps not handed to the assistant (DB reset/migrate, pushing to
-`main`, confirming a schedule, publishing a result, uploading a real CV), who ran each, and
-where it is recorded.
+Steps not handed to the assistant, and where each is recorded:
+
+| Human-gated step | Who ran it | Where recorded |
+|------------------|------------|----------------|
+| DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Not individually recorded | `checks/gates-final.txt` shows seed output ("Seeded 11 users, 3 campaigns, 9 slots, 10 applications"); `server/scripts/seed.js`; `server/migrations/` |
+| Pushing to the submission branch | Not recorded in the repository | Git history (branch tips and merge commits) |
+| Confirming an interview schedule (C9) | Not recorded as a separate human gate | `AI-LOG.md` §2026-12-05 references a live C1–C6 walk via `walk.mjs`; schedule confirmation is covered by API-level tests, not a recorded human walkthrough |
+| Publishing a result (C10) | Not recorded | R8 / results tests in `server/test/integration/rules-r5-r6-r8-s3.test.js`; `AI-LOG.md` §2026-12-05 (R8 assessment/publish flow) |
+| Uploading a real CV (S5) | Not recorded | S5 tests cover CV upload via magic bytes; `AI-LOG.md` §2026-12-01 (secure CV upload) |
+
+> **Human confirmations still required (exact list):**
+> 1. Confirm who performed each human-gated step (DB reset/migrate/seed, pushing to the submission branch, confirming an interview schedule C9, publishing a result C10, uploading a real CV S5) and on what date — none of this is recorded in the repository.
+> 2. Confirm whether the intended submission commit should be tagged `final` (no `final` tag exists; `git tag -l` returns empty).
+> `AI-LOG.md` entries are assistant transcripts, not human-gate sign-offs; owners and dates must come from the team, not be inferred.
 
 ## 7. What we would change
 
@@ -310,7 +337,7 @@ On our next project, the first gate we would set up on day one is a **GitHub Act
 
 ## Appendix — Team roster (source data for the Team section)
 
-`TODO(PA#5 — Member 1 to confirm)`. Known from `SELF_ASSESSMENT_REPORT.md` and commit authors:
+Known from `SELF_ASSESSMENT_REPORT.md` and commit authors:
 
 | Student ID | Name | Parts worked on (from Git history) |
 |---|---|---|

@@ -36,6 +36,11 @@ export function ExecApplicationsPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState(null);
 
+  // Campaign list loading state (separate from application list)
+  const [campaignsLoading, setCampaignsLoading] = useState(true);
+  const [campaignsError, setCampaignsError] = useState(null);
+  const [campaignsRetryKey, setCampaignsRetryKey] = useState(0);
+
   // Detail drawer state
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -55,21 +60,42 @@ export function ExecApplicationsPage() {
   }, [searchInput]);
 
   // Load the campaign list so screening is not tied to one hardcoded id.
+  // Reloads when campaignsRetryKey changes (e.g. after campaign creation or
+  // an explicit retry), so newly created campaigns are visible without a page
+  // reload and the list survives logout/login since it always comes from the API.
   useEffect(() => {
     let active = true;
+    setCampaignsLoading(true);
+    setCampaignsError(null);
     (async () => {
       try {
         const res = await apiRequest('/campaigns?page=1&limit=100');
         if (!active) return;
         const list = [...(res.data || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
         setCampaigns(list);
-        setCampaignId((current) => current || list[0]?.id || '');
-      } catch {
-        // List error handler covers global connectivity failure
+        // Do not auto-select the first campaign on first load. Leave campaignId
+        // empty so the Executive explicitly picks a campaign from the dropdown,
+        // instead of silently defaulting to the first (alphabetically) campaign
+        // such as campaign_001. Only fall back when a previously selected campaign
+        // is no longer in the list.
+        if (campaignId && !list.some((c) => c.id === campaignId)) {
+          setCampaignId(list[0]?.id || '');
+        }
+      } catch (err) {
+        if (!active) return;
+        setCampaignsError(err.message || 'Không thể tải danh sách chiến dịch.');
+      } finally {
+        if (active) setCampaignsLoading(false);
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [campaignsRetryKey]);
+
+  function refreshCampaigns() {
+    setCampaignsRetryKey((key) => key + 1);
+  }
+
+  // Detail drawer state
 
   const loadMeta = useCallback(async () => {
     if (!campaignId) return;
@@ -220,6 +246,14 @@ export function ExecApplicationsPage() {
           <button type="button" className="btn btn-outline" onClick={handleExportCsv}>
             Xuất CSV
           </button>
+          {campaignId && (
+            <Link
+              to={`/exec/campaigns/${encodeURIComponent(campaignId)}/edit`}
+              className="btn btn-outline"
+            >
+              Quản lý chiến dịch
+            </Link>
+          )}
           {stats.shortlisted > 0 ? (
             <Link to={`/exec/schedule/${campaignId}`} className="btn btn-primary">
               Continue to Interview Scheduling
@@ -265,23 +299,51 @@ export function ExecApplicationsPage() {
         <div className="form-grid form-grid-2">
           <div className="field">
             <label htmlFor="app-campaign">Chiến dịch</label>
-            <select
-              id="app-campaign"
-              value={campaignId}
-              onChange={(e) => {
-                setCampaignId(e.target.value);
-                setPage(1);
-                setSelectedId(null);
-                setDetail(null);
-              }}
-            >
-              {campaigns.length === 0 && <option value="">Chưa có chiến dịch</option>}
-              {campaigns.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.status})
-                </option>
-              ))}
-            </select>
+            <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+              {campaignsLoading ? (
+                <LoadingState message="Đang tải danh sách chiến dịch..." />
+              ) : campaignsError ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                  <span className="field-hint" style={{ color: 'var(--color-error)' }}>
+                    {campaignsError}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={refreshCampaigns}
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : (
+                <select
+                  id="app-campaign"
+                  value={campaignId}
+                  onChange={(e) => {
+                    setCampaignId(e.target.value);
+                    setPage(1);
+                    setSelectedId(null);
+                    setDetail(null);
+                  }}
+                >
+                  {!campaignId && (
+                    <option value="" disabled>
+                      Chọn chiến dịch
+                    </option>
+                  )}
+                  {campaigns.length === 0 && !campaignId && (
+                    <option value="" disabled>
+                      Chưa có chiến dịch
+                    </option>
+                  )}
+                  {campaigns.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.status})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
           </div>
 
           <div className="field">

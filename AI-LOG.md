@@ -1,4 +1,4 @@
-# AI-LOG.md — ClubFlow PA#4
+# AI-LOG.md — ClubFlow (PA#4 implementation and PA#5 dossier work)
 
 ## How to use it
 

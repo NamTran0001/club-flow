@@ -157,12 +157,14 @@ export async function listApplicationsForReview({ campaignId, positionId, status
   const dataValues = [...values, limit, offset];
   const { rows } = await getPool().query(
     `SELECT a.id, a.campaign_id, a.position_id, a.applicant_id, a.student_id, a.full_name,
-            a.email, a.phone, a.cv_file_name, a.cv_size_bytes, a.cv_storage_name,
-            a.motivation_statement, a.availability_slot_ids, a.status, a.submitted_at,
-            a.internal_notes, a.reviewed_at,
-            p.name AS position_name
-     FROM applications a
-     JOIN positions p ON p.id = a.position_id
+           a.email, a.phone, a.cv_file_name, a.cv_size_bytes, a.cv_storage_name,
+           a.motivation_statement, a.availability_slot_ids, a.status, a.submitted_at,
+           a.internal_notes, a.reviewed_at,
+           p.name AS position_name,
+           c.name AS campaign_name
+    FROM applications a
+    JOIN positions p ON p.id = a.position_id
+    JOIN campaigns c ON c.id = a.campaign_id
      ${where}
      ORDER BY ${dbSort} ${sortOrder}
      LIMIT $${i} OFFSET $${i + 1}`,
