@@ -1,19 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getPublicCampaigns, isPublicCampaign } from '../api/campaigns.js';
-import { AppLayout } from '../components/AppLayout.jsx';
-import { CampaignStatusBadge } from '../components/CampaignStatusBadge.jsx';
-import { usePageTitle } from '../hooks/usePageTitle.js';
-import { formatDate } from '../apply/format.js';
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { getPublicCampaigns, isPublicCampaign } from "../api/campaigns.js";
+import { AppLayout } from "../components/AppLayout.jsx";
+import { CampaignStatusBadge } from "../components/CampaignStatusBadge.jsx";
+import { usePageTitle } from "../hooks/usePageTitle.js";
+import { formatDate } from "../apply/format.js";
 
 function CampaignCard({ campaign }) {
   const positions = Array.isArray(campaign.positions) ? campaign.positions : [];
 
   return (
-    <article className="campaign-card" aria-labelledby={`campaign-${campaign.id}`}>
+    <article
+      className="campaign-card"
+      aria-labelledby={`campaign-${campaign.id}`}
+    >
       <div className="campaign-card-heading">
         <div>
-          {campaign.clubName ? <p className="eyebrow">{campaign.clubName}</p> : null}
+          {campaign.clubName ? (
+            <p className="eyebrow">{campaign.clubName}</p>
+          ) : null}
           <h2 id={`campaign-${campaign.id}`}>{campaign.name}</h2>
         </div>
         <CampaignStatusBadge status={campaign.status} />
@@ -42,7 +47,10 @@ function CampaignCard({ campaign }) {
         </p>
       ) : null}
 
-      <Link className="btn btn-primary" to={`/campaigns/${encodeURIComponent(campaign.id)}`}>
+      <Link
+        className="btn btn-primary"
+        to={`/campaigns/${encodeURIComponent(campaign.id)}`}
+      >
         Xem chi tiết chiến dịch
       </Link>
     </article>
@@ -51,27 +59,30 @@ function CampaignCard({ campaign }) {
 
 export function PublicCampaignsPage() {
   const [campaigns, setCampaigns] = useState([]);
-  const [loadState, setLoadState] = useState('loading');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [loadState, setLoadState] = useState("loading");
+  const [errorMessage, setErrorMessage] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const hasLoaded = useRef(false);
 
-  usePageTitle('Chiến dịch tuyển thành viên');
+  usePageTitle("Chiến dịch tuyển thành viên");
 
   useEffect(() => {
     let active = true;
 
-    setErrorMessage('');
+    setErrorMessage("");
     if (hasLoaded.current) setRefreshing(true);
-    else setLoadState('loading');
+    else setLoadState("loading");
 
     async function loadCampaigns() {
       try {
         const firstPage = await getPublicCampaigns();
         if (!active) return;
         const items = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
-        const totalPages = Math.max(1, Number(firstPage?.pagination?.totalPages) || 1);
+        const totalPages = Math.max(
+          1,
+          Number(firstPage?.pagination?.totalPages) || 1,
+        );
 
         for (let page = 2; page <= totalPages; page += 1) {
           const response = await getPublicCampaigns({ page });
@@ -81,12 +92,12 @@ export function PublicCampaignsPage() {
 
         if (!active) return;
         setCampaigns(items.filter(isPublicCampaign));
-        setLoadState('ready');
+        setLoadState("ready");
         hasLoaded.current = true;
       } catch (error) {
         if (!active) return;
-        setErrorMessage(error.message || 'Không thể tải danh sách chiến dịch.');
-        if (!hasLoaded.current) setLoadState('error');
+        setErrorMessage(error.message || "Không thể tải danh sách chiến dịch.");
+        if (!hasLoaded.current) setLoadState("error");
       } finally {
         if (active) setRefreshing(false);
       }
@@ -102,7 +113,7 @@ export function PublicCampaignsPage() {
     setRetryKey((current) => current + 1);
   }
 
-  if (loadState === 'loading') {
+  if (loadState === "loading") {
     return (
       <AppLayout>
         <section className="status-card" role="status" aria-live="polite">
@@ -114,14 +125,23 @@ export function PublicCampaignsPage() {
     );
   }
 
-  if (loadState === 'error') {
+  if (loadState === "error") {
     return (
       <AppLayout>
-        <section className="status-card" aria-labelledby="campaign-list-error-heading">
+        <section
+          className="status-card"
+          aria-labelledby="campaign-list-error-heading"
+        >
           <p className="eyebrow">Chiến dịch tuyển thành viên</p>
           <h1 id="campaign-list-error-heading">Không thể tải chiến dịch</h1>
-          <div className="alert alert-error" role="alert">{errorMessage}</div>
-          <button className="btn btn-primary" type="button" onClick={refreshCampaigns}>
+          <div className="alert alert-error" role="alert">
+            {errorMessage}
+          </div>
+          <button
+            className="btn btn-primary"
+            type="button"
+            onClick={refreshCampaigns}
+          >
             Thử lại
           </button>
         </section>
@@ -138,22 +158,28 @@ export function PublicCampaignsPage() {
       </section>
 
       <div className="campaign-list-toolbar">
-        <p className="muted" aria-live="polite">{campaigns.length} chiến dịch</p>
+        <p className="muted" aria-live="polite">
+          {campaigns.length} chiến dịch
+        </p>
         <button
           className="btn btn-secondary"
           type="button"
           onClick={refreshCampaigns}
           disabled={refreshing}
         >
-          {refreshing ? 'Đang cập nhật…' : 'Làm mới danh sách'}
+          {refreshing ? "Đang cập nhật…" : "Làm mới danh sách"}
         </button>
       </div>
 
       {errorMessage ? (
         <div className="alert alert-error" role="alert">
-          {errorMessage}
-          {' '}
-          <button className="text-button" type="button" onClick={refreshCampaigns} disabled={refreshing}>
+          {errorMessage}{" "}
+          <button
+            className="text-button"
+            type="button"
+            onClick={refreshCampaigns}
+            disabled={refreshing}
+          >
             Thử lại
           </button>
         </div>
@@ -168,9 +194,14 @@ export function PublicCampaignsPage() {
           ))}
         </ul>
       ) : (
-        <section className="panel campaign-empty" aria-labelledby="campaign-empty-heading">
+        <section
+          className="panel campaign-empty"
+          aria-labelledby="campaign-empty-heading"
+        >
           <h2 id="campaign-empty-heading">Hiện chưa có chiến dịch công khai</h2>
-          <p className="muted">Các chiến dịch sẽ xuất hiện tại đây khi được công bố.</p>
+          <p className="muted">
+            Các chiến dịch sẽ xuất hiện tại đây khi được công bố.
+          </p>
         </section>
       )}
     </AppLayout>

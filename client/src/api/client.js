@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = "/api";
 
 let tokenProvider = () => null;
 let unauthorizedHandler = null;
@@ -13,9 +13,18 @@ export function configureApiAuth({ getToken, onUnauthorized } = {}) {
 }
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, code = 'REQUEST_FAILED', details = null, error = null, payload = null } = {}) {
+  constructor(
+    message,
+    {
+      status = 0,
+      code = "REQUEST_FAILED",
+      details = null,
+      error = null,
+      payload = null,
+    } = {},
+  ) {
     super(message);
-    this.name = 'ApiError';
+    this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
@@ -25,7 +34,12 @@ export class ApiError extends Error {
 }
 
 function messageFromPayload(payload, fallback) {
-  if (payload && typeof payload === 'object' && typeof payload.message === 'string' && payload.message) {
+  if (
+    payload &&
+    typeof payload === "object" &&
+    typeof payload.message === "string" &&
+    payload.message
+  ) {
     return payload.message;
   }
   return fallback;
@@ -37,7 +51,7 @@ function messageFromPayload(payload, fallback) {
  */
 export async function apiRequest(path, options = {}) {
   const {
-    method = 'GET',
+    method = "GET",
     body,
     headers = {},
     auth = true,
@@ -45,11 +59,15 @@ export async function apiRequest(path, options = {}) {
     handleUnauthorized = true,
   } = options;
 
-  const requestHeaders = { Accept: 'application/json', ...headers };
+  const requestHeaders = { Accept: "application/json", ...headers };
   let requestBody = body;
 
-  if (body !== undefined && !(body instanceof FormData) && typeof body !== 'string') {
-    requestHeaders['Content-Type'] = 'application/json';
+  if (
+    body !== undefined &&
+    !(body instanceof FormData) &&
+    typeof body !== "string"
+  ) {
+    requestHeaders["Content-Type"] = "application/json";
     requestBody = JSON.stringify(body);
   }
 
@@ -67,40 +85,52 @@ export async function apiRequest(path, options = {}) {
       signal,
     });
   } catch (error) {
-    if (error.name === 'AbortError') {
+    if (error.name === "AbortError") {
       throw error;
     }
-    throw new ApiError('Không thể kết nối tới máy chủ. Hãy kiểm tra Mock API đang chạy.', {
-      code: 'NETWORK_ERROR',
-    });
+    throw new ApiError(
+      "Không thể kết nối tới máy chủ. Hãy kiểm tra Mock API đang chạy.",
+      {
+        code: "NETWORK_ERROR",
+      },
+    );
   }
 
-  const contentType = response.headers.get('content-type') || '';
+  const contentType = response.headers.get("content-type") || "";
   let payload = null;
 
-  if (contentType.includes('application/json')) {
+  if (contentType.includes("application/json")) {
     payload = await response.json().catch(() => null);
   } else {
-    payload = await response.text().catch(() => '');
+    payload = await response.text().catch(() => "");
   }
 
   const isErrorEnvelope =
-    payload && typeof payload === 'object' && payload.success === false;
+    payload && typeof payload === "object" && payload.success === false;
 
   if (!response.ok || isErrorEnvelope) {
-    const apiError = payload && typeof payload === 'object' ? payload.error : null;
+    const apiError =
+      payload && typeof payload === "object" ? payload.error : null;
     const apiException = new ApiError(
-      messageFromPayload(payload, `Yêu cầu thất bại với mã ${response.status}.`),
+      messageFromPayload(
+        payload,
+        `Yêu cầu thất bại với mã ${response.status}.`,
+      ),
       {
         status: response.status,
-        code: apiError?.code || 'REQUEST_FAILED',
+        code: apiError?.code || "REQUEST_FAILED",
         details: apiError?.details || null,
         error: apiError,
         payload,
       },
     );
 
-    if (response.status === 401 && auth && handleUnauthorized && unauthorizedHandler) {
+    if (
+      response.status === 401 &&
+      auth &&
+      handleUnauthorized &&
+      unauthorizedHandler
+    ) {
       unauthorizedHandler();
     }
 
@@ -119,11 +149,15 @@ export async function apiBlobRequest(path) {
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
-    throw new ApiError('Không thể kết nối tới máy chủ.', { code: 'NETWORK_ERROR' });
+    throw new ApiError("Không thể kết nối tới máy chủ.", {
+      code: "NETWORK_ERROR",
+    });
   }
   if (!response.ok) {
     if (response.status === 401 && unauthorizedHandler) unauthorizedHandler();
-    throw new ApiError(`Không thể tải CV (mã ${response.status}).`, { status: response.status });
+    throw new ApiError(`Không thể tải CV (mã ${response.status}).`, {
+      status: response.status,
+    });
   }
   return response.blob();
 }

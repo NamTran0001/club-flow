@@ -1,10 +1,54 @@
-# AI-LOG.md — ClubFlow PA#4
+# AI-LOG.md — ClubFlow (PA#2 through PA#5)
 
 ## How to use it
 
 - One entry per task where an assistant did part of the work.
 - Three honest lines are enough. This is an account, not a transcript.
 - Write it as you go. Reconstructing it the night before never reads true.
+
+> **Recovery note (2026-12-06):** The PA#2 entries (Entries 1–4, authored in `309937d` on 2026-11-08 by `24127106 - Lai Pham Nhu Phuc`) and PA#3 entries (Entries 5–6, added in `38c0dad` on 2026-11-29) were accidentally removed in `e723996` (`Initial commit for PA#4`, 2026-12-01) during PA#2/PA#3 file cleanup. They are restored verbatim below from `git show 309937d:AI-LOG.md` and `git show 38c0dad:AI-LOG.md` without altering their original wording, authorship, or dates.
+
+## PA#2 (restored verbatim from `309937d`)
+
+## Entry 1 — Project Rules & Base Stylesheet (`AGENTS.md`, `styles.css`)
+- **Tool:** Gemini
+- **Request:** Define project constraints in `AGENTS.md` and create a mobile-first stylesheet (`styles.css`) with a strict custom-property spacing scale (`--space-1` to `--space-10`), 16px body font size, >= 4.5:1 contrast ratio, and >= 44px tap targets.
+- **Changed:** Checked `--space-*` usage by reading `styles.css`, 3 widths in DevTools, and the colour picker for contrast; found no problem.
+- **Rejected:** Rejected the assistant's suggestion to load Google Fonts (`Inter`) from a CDN so the prototype works 100% offline.
+
+## Entry 2 — Screen 1: Create Recruitment Campaign (`index.html`)
+- **Tool:** Gemini
+- **Request:** Build `index.html` covering campaign overview, opening/closing dates (`2026-10-15` to `2026-10-30`), application instructions, 3 departments/positions (total quota 7), and form navigation to `review.html`.
+- **Changed:** At `1280px` width, the 3 position `<fieldset>` blocks initially stayed stacked in a single full-width column. Caught during our `1280px` DevTools viewport check (Criterion 2 requires multi-column adaptation on wide screens). We asked the assistant to wrap the three fieldsets in `.positions-grid` (`grid-template-columns: repeat(3, minmax(0, 1fr))` at `@media (min-width: 1024px)`) and added a `+ Thêm vị trí (mô phỏng)` button. Verified 0 errors in the W3C Nu Html Checker and checked `<fieldset>`/`<legend>` and `<label>` associations in the DevTools Accessibility pane.
+- **Rejected:** Rejected placeholder text that mentioned "complete verified student credentials" because university account verification is under *Not Building* in the ClubFlow brief.
+
+## Entry 3 — Screen 2: Application Review (`review.html`)
+- **Tool:** Gemini
+- **Request:** Build `review.html` with campaign statistics (8 applications from 7 applicants: 5 Shortlisted, 2 Pending, 1 Rejected), filter controls, an 8-row application table, and accessible application drawers using `<details>`.
+- **Changed:**
+  1. When testing with JavaScript disabled (`Ctrl+Shift+P` -> `Disable JavaScript`) and inspecting the DevTools Accessibility pane, all `<details class="app-detail">` elements were collapsed by default, hiding the motivation statement, CV attachment, reviewer notes `<textarea>`, and `Shortlist Candidate` / `Reject` buttons from users. We added the `open` attribute to all `<details>` elements (`#a01` through `#a08`) so that every applicant review drawer is fully expanded and clickable by default, and wrapped all drawer items inside a `<section class="panel">` with an `<h2>` heading so the heading outline never skips a level. We fixed it ourselves.
+  2. Added `.review-workspace` to place the application table and the application drawer side-by-side at `1280px` while keeping both readable at every width.
+- **Rejected:** Rejected a fixed-position overlay drawer that covered the application table on desktop screens.
+
+## Entry 4 — Screen 3: Interview Scheduling (`interview.html`)
+- **Tool:** Gemini
+- **Request:** Build `interview.html` for the 5 Shortlisted applications (`A01`–`A05`) on `2026-11-05` with interviewer/room lists, draft schedule table, conflict detection, and confirmation gate.
+- **Changed:** The first draft had `4 Proposed`, `1 Unassigned`, and `0 Conflict`, and omitted the per-row Action column (`Edit`, `Resolve`, `+ Assign Slot`). Caught when cross-checking against Section 3.2 (Step 4) and Section 3.4 of the ClubFlow brief. We updated the schedule so student `Nguyễn Minh Anh` has both `A01` and `A02` scheduled at `09:00–09:20` on `05/11/2026`, creating a genuine 2-row student overlap (`2 Proposed + 2 Conflict + 1 Unassigned = 5 Shortlisted`) and added the `Thao tác` action column.
+- **Rejected:** Rejected sample interviewer names that overlapped with applicant names (`Trần Gia Huy`, `Hoàng Thảo Vy`).
+
+## PA#3 (restored verbatim from `38c0dad`)
+
+## Entry 5 — Unblock C10 → C11 Results Workflow (mock server seed data)
+- **Tool:** Claude Code
+- **Request:** Make the complete C10 → C11 workflow functional using the existing mock server; interviewer completes an assigned interview and submits an assessment; Executive records and publishes a result; Applicant retrieves the published result.
+- **Changed:** Added one deterministic seed availability slot (`availability_022`, 09:00–09:20 on `campaign_001`) for interviewer `u-int-tech` in `mock/data/interviewers.json`, so `application_005`/A05 has a common slot and the schedule can be confirmed, letting interviews reach `COMPLETED`. No handler or contract changes; business rules and 409/403 guards preserved. Verified the full workflow end-to-end with actual HTTP requests (all steps passed) and `contract-check.mjs` 66/66 on a fresh mock.
+- **Rejected:** Did not add hardcoded successful responses or bypass business rules; did not modify `mock/server.mjs`, `docs/api/`, or frontend code.
+
+## Entry 6 — Frontend Compliance Fixes (raw fetch, implicit labels, missing API functions)
+- **Tool:** Claude Code
+- **Request:** Replace raw `fetch` in `ExecApplicationsPage.jsx` with the centralized API client; add missing API functions (`getStatistics`, `exportApplications`, `getCv`); replace implicit labels with explicit `htmlFor`/`id` associations in the affected pages.
+- **Changed:** Replaced two raw `fetch` calls in `ExecApplicationsPage.jsx` with `exportApplications`/`getCv` via `apiRequest`/`apiBlobRequest`; `loadMeta` now uses `getCampaign`/`getStatistics`; removed unused `useAuth`/`token`. Added `getStatistics`, `exportApplications`, `getCv` to `client/src/api/applications.js`. Converted wrapped `<label>` controls to explicit `htmlFor`/`id` associations in `ExecutiveSchedulePage.jsx`, `ExecutiveResultsPage.jsx`, and `InterviewerInterviewsPage.jsx`.
+- **Rejected:** Did not add `exportSchedule` (no schedule-export functionality exists on the Executive schedule page); did not change page layouts, business logic, API contracts, or mock data. Build verified with `npm run build` (72 modules transformed, exit 0).
 
 ## PA#4
 
@@ -145,3 +189,66 @@ Changed:
 Rejected: claiming the Chromium C1–C11 render walk was done (it was not — no browser automation was available); rewriting git history to fake test-first commits; bumping any other criterion without new evidence.
 
 Verification: `npm test` — 84 tests, 84 pass, 0 fail, 0 skipped, exit code 0. `contract-check.mjs` on a fresh seed with `APP_TODAY=2026-10-20` — 66/66 examples, 48/48 endpoints, 0 FAIL. `walk.mjs create` then restart then `walk.mjs verify` — campaign/application/CV all persist. `client/npm run build` succeeds.
+
+## PA#5
+
+## 2026-12-06 — Human-only gate execution, evidence capture, and diff review
+
+Tool: none.
+
+Asked for: N/A (human-only gate execution and verification not delegated to an assistant).
+
+Changed:
+- TV1 (24127459 — Trần Văn Nam) manually executed and captured UI screenshots for irreversible/sensitive workflow gates: C9 schedule confirmation (`checks/human-gate-c9-confirmed.png`), C10 result publishing (`checks/human-gate-c10-published.png`), and S5 real CV upload/retrieval (`checks/human-gate-s5-01-cv-selected.png`, `checks/human-gate-s5-02-application-submitted.png`, `checks/human-gate-s5-03-cv-retrieved.png`), committed in `4a5b964` and `52ebfcc`.
+- TV2 (24127106 — Lai Phạm Như Phúc) captured the GitHub Actions workflow run history screenshot (`checks/ci-runs.png`, commit `0853096`) showing the intentional red→green CI verification (`5fbfdab` → `677a1cb`).
+
+Rejected: delegating irreversible C9/C10 state transitions, real personal CV uploads (S5), or final GitHub branch/tag operations to an assistant.
+
+## 2026-12-06 — Review the dossier against the rubric
+Tool: ChatGPT.
+
+Asked for: Review the PA#5 rubric and `tv1/PA5` to identify gaps in the
+  evidence and self-assessment.
+
+Kept: The restored PA#2 and PA#3 entries and the existing self-review
+  incidents. The dossier already covers three milestones.
+
+Changed: Added this Member 3 entry to record my use of ChatGPT for the
+  PA#5 review. The gap was documented under criterion 4 in
+  `SELF_ASSESSMENT_REPORT.md` at `72a85cc`.
+
+Rejected: Left the historical `6/9 → 9/9` PA#3 scheduling-check claim out
+  of the assessment pending verification of both runs. Commit `33d7c9a`
+  establishes the documentation change. The checker totals require run evidence.
+
+## 2026-12-06 — Frontend gates and harness evidence
+
+Tool: ChatGPT.
+
+Asked for: Help configure frontend formatting and lint checks in CI,
+and document how to verify them for the PA#5 candidate.
+
+Kept: The existing backend tests and frontend build in GitHub Actions.
+
+Changed: Added Prettier and ESLint checks for `client/src`. The first
+formatter check identified 39 files. After formatting, the formatter,
+lint, and build passed locally. An intentional local lint probe at
+`3005479` triggered `no-debugger` (exit 1), and lint passed after the
+temporary file was removed (exit 0). Updated the assistant rules in
+`892c9dd` and documented the gate evidence in `6684724`.
+
+Rejected: Using the initial missing-config error as proof that ESLint
+caught a source-code issue. The `no-debugger` probe provides that evidence.
+
+## 2026-12-06 — Windows clean-clone verification
+
+Tool: ChatGPT.
+Asked for: Help diagnose why Prettier failed on a fresh Windows checkout
+and document the candidate gate results.
+Kept: The standard npm run format:check command in local verification and CI.
+Changed: Commit e7bc27e pins LF for client/src using .gitattributes.
+A fresh Windows checkout passed the standard formatter check and lint,
+and Vite reported a successful build. Backend tests passed 94/94 and
+the contract checker passed 66/66 examples. See checks/gates-final.txt.
+Rejected: Using --end-of-line auto as the verification command. It was
+used to diagnose the checkout issue before applying the repository fix.

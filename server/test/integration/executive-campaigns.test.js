@@ -298,4 +298,194 @@ describe('Executive — Campaign, Positions & Slots (C3, R1, R7, S4)', () => {
       /foreign.key|violates|interviewer_positions|SQLSTATE/i
     );
   });
+
+  it('Newly created campaign appears in the Executive campaign list', async () => {
+    const created = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: 'Campaign list visibility test',
+        clubName: 'CLB CNTT',
+        description: 'Integration test for campaign list',
+        applicationStartDate: '2026-12-01T00:00:00+07:00',
+        applicationEndDate: '2026-12-15T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        instructions: 'Integration test',
+        positions: [{ name: 'Test Role', department: 'Test', quota: 2, description: 'd', requirements: 'r' }],
+      },
+    });
+    assert.equal(created.status, 201, created.text);
+    const newId = created.json.data.id;
+    assert.ok(newId, 'created campaign should have a real database ID');
+
+    const list = await api('GET', '/api/campaigns', { token: execToken });
+    assert.equal(list.status, 200, list.text);
+    assert.ok(Array.isArray(list.json?.data), 'campaign list should be an array');
+    assert.ok(
+      list.json.data.some((c) => c.id === newId),
+      `newly created campaign ${newId} should appear in the Executive campaign list`
+    );
+  });
+
+  it('Campaign remains accessible after a fresh login (retrieve by real ID)', async () => {
+    const created = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: 'Fresh login access test',
+        clubName: 'CLB CNTT',
+        description: 'Integration test for fresh login access',
+        applicationStartDate: '2026-12-01T00:00:00+07:00',
+        applicationEndDate: '2026-12-15T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        instructions: 'Integration test',
+        positions: [{ name: 'Test Role', department: 'Test', quota: 2, description: 'd', requirements: 'r' }],
+      },
+    });
+    assert.equal(created.status, 201, created.text);
+    const newId = created.json.data.id;
+
+    // Simulate fresh login: obtain a new token for the same executive
+    const freshToken = await login('exec@clubflow.test', 'exec-demo');
+    assert.ok(freshToken, 'fresh login should return a token');
+
+    const detail = await api('GET', `/api/campaigns/${newId}`, { token: freshToken });
+    assert.equal(detail.status, 200, detail.text);
+    assert.equal(detail.json?.data?.id, newId);
+    assert.equal(detail.json?.data?.name, 'Fresh login access test');
+  });
+
+  it('Executive can retrieve and select a newly created campaign by its real ID', async () => {
+    const created = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: 'Real ID selection test',
+        clubName: 'CLB CNTT',
+        description: 'Integration test for real ID selection',
+        applicationStartDate: '2026-12-01T00:00:00+07:00',
+        applicationEndDate: '2026-12-15T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        instructions: 'Integration test',
+        positions: [{ name: 'Test Role', department: 'Test', quota: 2, description: 'd', requirements: 'r' }],
+      },
+    });
+    assert.equal(created.status, 201, created.text);
+    const newId = created.json.data.id;
+
+    // The campaign's real database ID (not a hardcoded seed ID) must be usable
+    const detail = await api('GET', `/api/campaigns/${newId}`, { token: execToken });
+    assert.equal(detail.status, 200, detail.text);
+    assert.equal(detail.json?.data?.id, newId);
+    assert.equal(detail.json?.data?.status, 'DRAFT');
+    assert.ok(Array.isArray(detail.json?.data?.positions), 'campaign should include positions');
+  });
+
+  it('Editing follows the campaign lifecycle rules (DRAFT editable, CONFIRMED locked)', async () => {
+    // DRAFT campaign can be edited
+    const created = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: 'Lifecycle edit test',
+        clubName: 'CLB CNTT',
+        description: 'Integration test for lifecycle editing',
+        applicationStartDate: '2026-12-01T00:00:00+07:00',
+        applicationEndDate: '2026-12-15T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        instructions: 'Integration test',
+        positions: [{ name: 'Test Role', department: 'Test', quota: 2, description: 'd', requirements: 'r' }],
+      },
+    });
+    assert.equal(created.status, 201, created.text);
+    const draftId = created.json.data.id;
+
+    const edited = await api('PATCH', `/api/campaigns/${draftId}`, {
+      token: execToken,
+      body: { name: 'Updated draft name' },
+    });
+    assert.equal(edited.status, 200, edited.text);
+    assert.equal(edited.json?.data?.name, 'Updated draft name');
+
+    // CONFIRMED campaign (campaign_002) cannot be edited
+    const locked = await api('PATCH', '/api/campaigns/campaign_002', {
+      token: execToken,
+      body: { name: 'Should not change' },
+    });
+    assert.equal(locked.status, 409, locked.text);
+    assert.equal(locked.json?.error?.code, 'CAMPAIGN_LOCKED');
+  });
+
+  it('Existing seeded campaigns still work', async () => {
+    // campaign_001 exists in seed (COMPLETED after C9/C10 workflow)
+    const seed = await api('GET', '/api/campaigns/campaign_001', { token: execToken });
+    assert.equal(seed.status, 200, seed.text);
+    assert.equal(seed.json?.data?.id, 'campaign_001');
+
+    // campaign_002 exists in seed (CONFIRMED)
+    const confirmed = await api('GET', '/api/campaigns/campaign_002', { token: execToken });
+    assert.equal(confirmed.status, 200, confirmed.text);
+    assert.equal(confirmed.json?.data?.id, 'campaign_002');
+
+    // campaign_slots exists in seed (DRAFT)
+    const draft = await api('GET', '/api/campaigns/campaign_slots', { token: execToken });
+    assert.equal(draft.status, 200, draft.text);
+    assert.equal(draft.json?.data?.id, 'campaign_slots');
+  });
+
+  it('Campaign visible on public homepage is discoverable in Executive management by real ID', async () => {
+    // Create and open a campaign so it is publicly visible (OPEN status)
+    const created = await api('POST', '/api/campaigns', {
+      token: execToken,
+      body: {
+        name: 'Public discovery regression test',
+        clubName: 'CLB CNTT',
+        description: 'Regression test for public-to-executive campaign discovery',
+        applicationStartDate: '2026-12-01T00:00:00+07:00',
+        applicationEndDate: '2026-12-15T23:59:59+07:00',
+        interviewDate: '2026-12-20',
+        instructions: 'Regression test',
+        positions: [{ name: 'Test Role', department: 'Test', quota: 2, description: 'd', requirements: 'r' }],
+      },
+    });
+    assert.equal(created.status, 201, created.text);
+    const newId = created.json.data.id;
+    assert.ok(newId && newId.startsWith('campaign_'), 'campaign must have a real database ID');
+
+    // Publish it so it becomes publicly visible
+    const opened = await api('POST', `/api/campaigns/${newId}/open`, { token: execToken });
+    assert.equal(opened.status, 200, opened.text);
+    assert.equal(opened.json?.data?.status, 'OPEN');
+
+    // 1. The campaign is visible on the public homepage (no auth)
+    const publicList = await api('GET', '/api/campaigns');
+    assert.equal(publicList.status, 200, publicList.text);
+    assert.ok(
+      publicList.json?.data.some((c) => c.id === newId),
+      `newly created campaign ${newId} must appear in the public campaign list`
+    );
+
+    // 2. The same campaign is visible in Executive management (with auth)
+    const execList = await api('GET', '/api/campaigns', { token: execToken });
+    assert.equal(execList.status, 200, execList.text);
+    assert.ok(
+      execList.json?.data.some((c) => c.id === newId),
+      `newly created campaign ${newId} must appear in the Executive campaign list`
+    );
+
+    // 3. The campaign can be retrieved by its real ID (public endpoint)
+    const publicDetail = await api('GET', `/api/campaigns/${newId}`);
+    assert.equal(publicDetail.status, 200, publicDetail.text);
+    assert.equal(publicDetail.json?.data?.id, newId);
+    assert.equal(publicDetail.json?.data?.status, 'OPEN');
+
+    // 4. The campaign can be retrieved by its real ID (Executive endpoint)
+    const execDetail = await api('GET', `/api/campaigns/${newId}`, { token: execToken });
+    assert.equal(execDetail.status, 200, execDetail.text);
+    assert.equal(execDetail.json?.data?.id, newId);
+
+    // 5. The real ID (not a hardcoded seed ID) is usable for editing
+    const updated = await api('PATCH', `/api/campaigns/${newId}`, {
+      token: execToken,
+      body: { name: 'Updated public discovery test' },
+    });
+    assert.equal(updated.status, 200, updated.text);
+    assert.equal(updated.json?.data?.name, 'Updated public discovery test');
+  });
 });

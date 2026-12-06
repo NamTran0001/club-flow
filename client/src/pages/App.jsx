@@ -1,17 +1,17 @@
-import { Route, Routes } from 'react-router-dom';
-import { ProtectedRoute } from './auth/ProtectedRoute.jsx';
-import { ROLES } from './auth/roles.js';
-import { SignInPage } from './pages/SignInPage.jsx';
-import { SignOutPage } from './pages/SignOutPage.jsx';
-import { RoleHomePage } from './pages/RoleHomePage.jsx';
-import { NotFoundPage } from './pages/SessionPages.jsx';
-import { ApplicationSubmissionPage } from './pages/ApplicationSubmissionPage.jsx';
-import { MyApplicationsPage } from './pages/MyApplicationsPage.jsx';
-import { PublicCampaignsPage } from './pages/PublicCampaignsPage.jsx';
-import { CampaignDetailsPage } from './pages/CampaignDetailsPage.jsx';
-import { ExecCampaignPage } from './pages/ExecCampaignPage.jsx';
-import { ExecInterviewSetupPage } from './pages/ExecInterviewSetupPage.jsx';
-import { ExecApplicationsPage } from './pages/ExecApplicationsPage.jsx';
+import { Route, Routes } from "react-router-dom";
+import { ProtectedRoute } from "./auth/ProtectedRoute.jsx";
+import { ROLES } from "./auth/roles.js";
+import { SignInPage } from "./pages/SignInPage.jsx";
+import { SignOutPage } from "./pages/SignOutPage.jsx";
+import { RoleHomePage } from "./pages/RoleHomePage.jsx";
+import { NotFoundPage } from "./pages/SessionPages.jsx";
+import { ApplicationSubmissionPage } from "./pages/ApplicationSubmissionPage.jsx";
+import { MyApplicationsPage } from "./pages/MyApplicationsPage.jsx";
+import { PublicCampaignsPage } from "./pages/PublicCampaignsPage.jsx";
+import { CampaignDetailsPage } from "./pages/CampaignDetailsPage.jsx";
+import { ExecCampaignPage } from "./pages/ExecCampaignPage.jsx";
+import { ExecInterviewSetupPage } from "./pages/ExecInterviewSetupPage.jsx";
+import { ExecApplicationsPage } from "./pages/ExecApplicationsPage.jsx";
 
 export default function App() {
   return (
@@ -25,10 +25,7 @@ export default function App() {
           path="/apply/:campaignId/:positionId"
           element={<ApplicationSubmissionPage />}
         />
-        <Route
-          path="/my-applications"
-          element={<MyApplicationsPage />}
-        />
+        <Route path="/my-applications" element={<MyApplicationsPage />} />
       </Route>
 
       <Route element={<ProtectedRoute roles={[ROLES.EXECUTIVE]} />}>
@@ -43,8 +40,14 @@ export default function App() {
           }
         />
         <Route path="/exec/campaigns/new" element={<ExecCampaignPage />} />
-        <Route path="/exec/campaigns/:campaignId/edit" element={<ExecCampaignPage />} />
-        <Route path="/exec/campaigns/:campaignId/interviewers" element={<ExecInterviewSetupPage />} />
+        <Route
+          path="/exec/campaigns/:campaignId/edit"
+          element={<ExecCampaignPage />}
+        />
+        <Route
+          path="/exec/campaigns/:campaignId/interviewers"
+          element={<ExecInterviewSetupPage />}
+        />
         <Route path="/exec/applications" element={<ExecApplicationsPage />} />
       </Route>
 

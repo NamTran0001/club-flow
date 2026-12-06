@@ -6,10 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
-} from 'react';
-import { apiRequest, configureApiAuth } from '../api/client.js';
+} from "react";
+import { apiRequest, configureApiAuth } from "../api/client.js";
 
-const TOKEN_STORAGE_KEY = 'clubflow.auth.token';
+const TOKEN_STORAGE_KEY = "clubflow.auth.token";
 
 const AuthContext = createContext(null);
 
@@ -36,7 +36,7 @@ function storeToken(token) {
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(readStoredToken);
   const [user, setUser] = useState(null);
-  const [status, setStatus] = useState(token ? 'loading' : 'anonymous');
+  const [status, setStatus] = useState(token ? "loading" : "anonymous");
   const [restoreError, setRestoreError] = useState(null);
 
   const tokenRef = useRef(token);
@@ -51,7 +51,7 @@ export function AuthProvider({ children }) {
     storeToken(null);
     setToken(null);
     setUser(null);
-    setStatus('anonymous');
+    setStatus("anonymous");
     setRestoreError(null);
   }, []);
 
@@ -65,17 +65,17 @@ export function AuthProvider({ children }) {
   const restoreSession = useCallback(async () => {
     const currentToken = tokenRef.current;
     if (!currentToken) {
-      setStatus('anonymous');
+      setStatus("anonymous");
       return;
     }
 
     const attempt = restoreAttempt.current + 1;
     restoreAttempt.current = attempt;
-    setStatus('loading');
+    setStatus("loading");
     setRestoreError(null);
 
     try {
-      const response = await apiRequest('/auth/me', {
+      const response = await apiRequest("/auth/me", {
         auth: true,
         handleUnauthorized: false,
       });
@@ -85,7 +85,7 @@ export function AuthProvider({ children }) {
       }
 
       setUser(response.data);
-      setStatus('authenticated');
+      setStatus("authenticated");
     } catch (error) {
       if (restoreAttempt.current !== attempt) {
         return;
@@ -96,8 +96,8 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      setStatus('error');
-      setRestoreError(error.message || 'Không thể khôi phục phiên đăng nhập.');
+      setStatus("error");
+      setRestoreError(error.message || "Không thể khôi phục phiên đăng nhập.");
     }
   }, [clearSession]);
 
@@ -110,8 +110,8 @@ export function AuthProvider({ children }) {
   }, [restoreSession]);
 
   const login = useCallback(async (email, password) => {
-    const response = await apiRequest('/auth/login', {
-      method: 'POST',
+    const response = await apiRequest("/auth/login", {
+      method: "POST",
       body: { email, password },
       auth: false,
     });
@@ -119,15 +119,22 @@ export function AuthProvider({ children }) {
     const accessToken = response?.data?.accessToken;
     const nextUser = response?.data?.user;
 
-    if (typeof accessToken !== 'string' || !accessToken || !nextUser || typeof nextUser !== 'object') {
-      throw new Error('Phản hồi đăng nhập không có accessToken và user hợp lệ.');
+    if (
+      typeof accessToken !== "string" ||
+      !accessToken ||
+      !nextUser ||
+      typeof nextUser !== "object"
+    ) {
+      throw new Error(
+        "Phản hồi đăng nhập không có accessToken và user hợp lệ.",
+      );
     }
 
     tokenRef.current = accessToken;
     storeToken(accessToken);
     setToken(accessToken);
     setUser(nextUser);
-    setStatus('authenticated');
+    setStatus("authenticated");
     setRestoreError(null);
 
     return nextUser;
@@ -136,8 +143,8 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       if (tokenRef.current) {
-        await apiRequest('/auth/logout', {
-          method: 'POST',
+        await apiRequest("/auth/logout", {
+          method: "POST",
           handleUnauthorized: false,
         });
       }
@@ -160,7 +167,16 @@ export function AuthProvider({ children }) {
       retryRestore: restoreSession,
       clearSession,
     }),
-    [user, token, status, restoreError, login, logout, restoreSession, clearSession],
+    [
+      user,
+      token,
+      status,
+      restoreError,
+      login,
+      logout,
+      restoreSession,
+      clearSession,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -169,7 +185,7 @@ export function AuthProvider({ children }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth phải được dùng bên trong AuthProvider.');
+    throw new Error("useAuth phải được dùng bên trong AuthProvider.");
   }
   return context;
 }
