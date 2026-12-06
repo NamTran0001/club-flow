@@ -8,10 +8,12 @@ transforming...
 ✓ 72 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                   0.55 kB │ gzip:  0.38 kB
-dist/assets/index-C5KMQu-Y.css   20.95 kB │ gzip:  4.07 kB
-dist/assets/index-DRBdiM7z.js   286.11 kB │ gzip: 85.57 kB
-✓ built in 983ms
+dist/index.html                 0.57 kB │ gzip:  0.39 kB
+dist/assets/index-C5KMQu-Y.css  20.95 kB │ gzip:  4.07 kB
+dist/assets/index-DezMVNAI.js   287.63 kB │ gzip:  85.85 kB
+✓ built in 1.30s
+
+Exit code: 0
 
 Run npm test
 
@@ -638,3 +640,11 @@ ok 9 - Role-based authorization middleware
 # skipped 0
 # todo 0
 # duration_ms 17706.221207
+
+Run node tools/contract-check.mjs --base http://localhost:3001
+
+## API contract check — NOT executed in this audit environment
+Command: `node tools/contract-check.mjs --base http://localhost:3001`
+This gate requires a live, seeded Express server backed by PostgreSQL 17 (`DATABASE_URL`, `JWT_SECRET`, `APP_TODAY=2026-10-20`) started via `cd server && npm run seed && npm start`.
+Result: could not be run here. PostgreSQL superuser access (to create the `clubflow` user/database and run `npm run seed`) was not available in this environment (`psql -U postgres -w` fails: password authentication required; no superuser password known). Therefore no genuine contract-check output or exit code was obtained against a seeded server at the submission commit.
+Action: a teammate with database access must run the command above against the seeded server at the `final` commit and paste the genuine output + exit code into this file before submission. The tool itself has been verified syntactically valid (`node --check tools/contract-check.mjs` → exit 0) and exits non-zero on any FAIL, so it is a genuine gate that can fail.

@@ -83,7 +83,7 @@ cd clubflow-fresh
 git checkout <submission-commit>
 ```
 
-> **Question (human confirmation required):** This repository has no `final` tag (`git tag -l` returns empty). The PA#5 evidence work was merged into the current branch `tv1/PA5` in merge commit `c12f876` ("(tv1): final check"), and `HEAD` is now `c12f876`. The PA#5 evidence files (`.github/workflows/ci.yml` `8ed55df`, `checks/gates-final.txt` `db1653a`, `checks/ci-runs.png` `0853096`) are committed in this history (`git log --oneline HEAD -- checks/ .github/workflows/ci.yml` lists them). Confirm which commit is the intended submission commit and whether to create the `final` tag pointing to it; do not create a tag or claim a submission commit without that confirmation.
+> **Current submission state (verified at audit time):** `HEAD` is `52ebfcc` on branch `tv1/PA5`, and `tv1/PA5` is pushed and up-to-date with `origin/tv1/PA5` (both resolve to `52ebfcc`). No `final` tag exists yet (`git tag -l` returns empty). The PA#5 evidence files (`.github/workflows/ci.yml` `8ed55df`, `checks/gates-final.txt` `db1653a`, `checks/ci-runs.png` `0853096`) are committed in this history. The documentation commits in this session (HARNESS.md, checks/gates-final.txt, SELF_ASSESSMENT_REPORT.md) are applied on top of `52ebfcc`; the `final` tag must be created pointing to that final submission commit and the branch + tag pushed to `origin` before zipping. Do not claim a submission commit or create the tag until those commits are in place.
 
 ### 1. Setup & Frontend build gate (`client/`)
 ```sh
@@ -319,15 +319,16 @@ Steps not handed to the assistant, and where each is recorded:
 | Human-gated step | Who ran it | Where recorded |
 |------------------|------------|----------------|
 | DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Performed by a human: TV1 – Trần Văn Nam (date not recorded in the repository) | `checks/gates-final.txt` (committed at HEAD; last touched in `db1653a`; shows "No new migrations to apply." / "Seeded 11 users, 3 campaigns, 9 slots, 10 applications." / "CV files stored in .../server/uploads"); `server/scripts/seed.js`; `server/migrations/` |
-| Pushing to the submission branch (`tv1/PA5`) | Not done — local tip `4a5b964` was not pushed to `origin/tv1/PA5` at the time of the previous audit; no push was performed | `git remote -v` (`origin` = https://github.com/NamTran0001/club-flow); `git rev-parse tv1/PA5` = `4a5b964` vs `git rev-parse origin/tv1/PA5` = `093c628` (13 commits behind); `git merge-base --is-ancestor 4a5b964 origin/tv1/PA5` = false; PR #19 (`74fefd3`) merged only the older `093c628`, not `4a5b964` |
+| Pushing to the submission branch (`tv1/PA5`) | Done at audit time — `tv1/PA5` pushed and up-to-date with `origin/tv1/PA5` (both resolve to `52ebfcc`); verified with `git rev-parse tv1/PA5` = `git rev-parse origin/tv1/PA5`. After the documentation commits in this session, the branch will be one commit ahead of `origin` and must be pushed again so the submission commit is on the remote. | `git remote -v` (`origin` = https://github.com/NamTran0001/club-flow); `git rev-parse tv1/PA5` = `52ebfcc` = `git rev-parse origin/tv1/PA5` |
 | Confirming an interview schedule (C9) | TV1 – Trần Văn Nam | `checks/human-gate-c9-confirmed.png` |
 | Publishing a result (C10) | TV1 – Trần Văn Nam | `checks/human-gate-c10-published.png` |
 | Uploading a real CV (S5) | TV1 – Trần Văn Nam (CV contents and personal information intentionally not exposed) | `checks/human-gate-s5-01-cv-selected.png`; `checks/human-gate-s5-02-application-submitted.png`; `checks/human-gate-s5-03-cv-retrieved.png` |
 
 ### Remaining human actions
 
-1. **Push the submission branch.** The local branch `tv1/PA5` (tip `4a5b964`) has not been pushed to `origin/tv1/PA5` (remote tip `093c628`). Push `tv1/PA5` so the submission commit is on the remote.
-2. **Tag the submission commit `final`.** Still unconfirmed: no `final` tag exists (`git tag -l` returns empty). Confirm which commit is the intended submission commit and create the `final` tag pointing to it; do not create a tag or claim a submission commit without that confirmation.
+1. **Tag the submission commit `final`.** After the documentation commits are in place, create the `final` tag pointing to the submission commit (`git tag final <submission-commit>`) and verify `git rev-parse final` matches that commit. Do not create the tag or claim a submission commit before the commits are in place.
+2. **Push the branch and tag.** Push `tv1/PA5` and the `final` tag to `origin` so the submission commit and tag are on the remote (`git push origin tv1/PA5` and `git push origin final`).
+3. **Run the contract gate against a live seeded server and append its output to `checks/gates-final.txt`.** This requires PostgreSQL access (`DATABASE_URL`, `JWT_SECRET`, `APP_TODAY=2026-10-20`) that was not available in this audit environment; a teammate with database access must run `node tools/contract-check.mjs --base http://localhost:3001` against the seeded server at the submission commit and paste the genuine output + exit code into `checks/gates-final.txt`.
 
 ## 7. What we would change
 
