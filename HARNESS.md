@@ -56,10 +56,10 @@ Git history is the spine that makes every claim in this dossier checkable.
 
 | Gate | What it checks | Tool | Command | Where it runs | Commit that added it | Run / commit where it went red |
 |---|---|---|---|---|---|---|
-| **Backend tests** | Backend unit tests (JWT, password hashing, RBAC, helpers) and HTTP integration tests covering rules R1–R8 and security checks S1–S5 against PostgreSQL 17 (84 tests across 9 suites) | Node.js built-in test runner (`node:test`) | `cd server && npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `8ed55df` (CI workflow `.github/workflows/ci.yml`); sequential runner `--test-concurrency=1` added in PA#4 | CI Run `#4`, commit `5fbfdab` (negative test breaking `applicationCode` failed `Backend Tests` with exit code 1; turned green in CI Run `#5`, commit `677a1cb`). Earlier local red runs also caught S1/S4 in `executive-applications.test.js` (fixed in `2294f83`) and R6 (fixed in `5e2c2e5`). |
+| **Backend tests** | Backend unit tests (JWT, password hashing, RBAC, helpers) and HTTP integration tests covering rules R1–R8 and security checks S1–S5 against PostgreSQL 17 (94 tests across 9 suites, 0 skipped) | Node.js built-in test runner (`node:test`) | `cd server && npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `8ed55df` (CI workflow `.github/workflows/ci.yml`); sequential runner `--test-concurrency=1` added in PA#4 | CI Run `#4`, commit `5fbfdab` (negative test breaking `applicationCode` failed `Backend Tests` with exit code 1; turned green in CI Run `#5`, commit `677a1cb`). Earlier local red runs also caught S1/S4 in `executive-applications.test.js` (fixed in `2294f83`) and R6 (fixed in `5e2c2e5`). |
 | **Frontend build** | React 18 + Vite 6 production bundle compilation (`client/dist/`) | Vite 6 (`vite build`) | `cd client && npm run build` | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `38c0dad` (PA#3 client setup) & `8ed55df` (CI workflow `.github/workflows/ci.yml`) | Local build fails immediately on syntax or missing-import errors; verified green in CI Run `#1` (`8ed55df`), `#4` (`5fbfdab`), and `#5` (`677a1cb`). |
 | **API contract check** | Verifies the live Express server responses (status codes and JSON field shapes) against every example in `docs/api/*.md` | `tools/contract-check.mjs` (Node.js) | `node tools/contract-check.mjs --base http://localhost:3001` | Local only (manual, against a freshly seeded server with `APP_TODAY=2026-10-20`; **not** part of GitHub Actions CI) | PA#4 contract tooling | Caught contract/fixture mismatches during PA#4 before fixes `a8216a0` / `b61d81f` and `5e2c2e5`; verified 66/66 pass (48/48 README endpoints, exit code 0) in `checks/gates-final.txt` on a clean seeded database. |
-| **Frontend formatting** | Checks formatting in `client/src` | Prettier | In `client/`, `npm run format:check` | Local and GitHub Actions (`frontend-build`) | `<3005479>` | The initial local check reported formatting issues in 39 files. After formatting, the same command passed (exit 0). [Passing CI run](<https://github.com/NamTran0001/club-flow/actions/runs/47656098411/job/146102732873?pr=21>) |
+| **Frontend formatting** | Checks formatting in `client/src` | Prettier | In `client/`, `npm run format:check` | Local and GitHub Actions (`frontend-build`) | `3005479` | The initial local check flagged 39 files and passed after formatting (exit 0). A fresh Windows checkout at `c6e89cc` later flagged 39 files after Git checked out LF source as CRLF. Commit `e7bc27e` pins LF for `client/src/**` via `.gitattributes`. The standard command passed in a fresh Windows clone of `e7bc27e` (exit 0). [Initial passing CI job](https://github.com/NamTran0001/club-flow/actions/runs/47656098411/job/146102732873?pr=21) · [Passing CI job after the LF fix](https://github.com/NamTran0001/club-flow/actions/runs/47662501396/job/146122984018) |
 | **Frontend lint** | Checks `client/src` JavaScript and JSX for `debugger` statements, duplicate object keys, and unreachable code | ESLint | In `client/`, `npm run lint` | Local and GitHub Actions (`frontend-build`) | `<3005479>` | An intentional local probe at `<3005479>` triggered `no-debugger` (exit 1). After removing the temporary file, lint passed (exit 0). [Passing CI run](<https://github.com/NamTran0001/club-flow/actions/runs/47656098411/job/146102732873?pr=21>) |
 
 ---
@@ -107,6 +107,7 @@ cd ../server
 npm ci --ignore-scripts
 npm run seed
 npm test
+node --env-file=../.env --test --test-concurrency=1 "test/**/*.test.js". .env
 ```
 
 ### 3. API contract gate (manual, against a live server)
@@ -128,7 +129,7 @@ Leave the server running. In a second PowerShell terminal opened at the reposito
 node tools/contract-check.mjs --base http://localhost:3001
 ```
 
-Recorded clean run in `checks/gates-final.txt`: `66/66 examples answered as written; 0 FAIL line(s)` (`48/48` README endpoints covered, exit code `0`).
+The TV3 candidate run is recorded in `checks/gates-final.txt`. On a fresh Windows checkout of `e7bc27e8ac758001b8ef0543c66110f3fb4150a6`, the contract checker reported `66/66 examples answered as written; 0 FAIL line(s)`. All `48/48` endpoints listed in the API README had examples, and the command exited with code `0`.
 
 ---
 
@@ -336,7 +337,7 @@ Steps not handed to the assistant, and where each is recorded:
 
 | Human-gated step | Who ran it | Where recorded |
 |------------------|------------|----------------|
-| DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Performed by TV1 – Trần Văn Nam for `checks/gates-final.txt` (`db1653a`, 2026-12-06); clean reseed + `APP_TODAY=2026-10-20` contract-check run also recorded in `checks/gates-final.txt` (2026-12-06) | `checks/gates-final.txt` (`db1653a` and appended contract-check section); `server/scripts/seed.js`; `server/migrations/` |
+| DB reset / migrate / seed (`npm run seed` applies migrations and loads demo data) | TV1 — Trần Văn Nam performed the original verification on 2026-12-06. TV3 — Nguyễn Thục Nghi prepared and reseeded a dedicated PostgreSQL test database for the clean Windows checkout and contract check. | TV1’s original output is preserved in commit `db1653a`. The current `checks/gates-final.txt` records TV3’s verification at `e7bc27e`. See `server/scripts/seed.js` and `server/migrations/` for the seed and migration implementation. |
 | Publishing the TV1 PA#5 branch (`tv1/PA5`) | TV1 – Trần Văn Nam | TV1 branch history (`52ebfcc`, `ba32f4a`). §6 (never commit secrets) |
 | Confirming an interview schedule (C9 — makes schedule read-only) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-c9-confirmed.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |
 | Publishing a result (C10 — notifies applicant) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-c10-published.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |

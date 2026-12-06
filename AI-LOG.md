@@ -239,3 +239,16 @@ temporary file was removed (exit 0). Updated the assistant rules in
 
 Rejected: Using the initial missing-config error as proof that ESLint
 caught a source-code issue. The `no-debugger` probe provides that evidence.
+
+## 2026-12-06 — Windows clean-clone verification
+
+Tool: ChatGPT.
+Asked for: Help diagnose why Prettier failed on a fresh Windows checkout
+and document the candidate gate results.
+Kept: The standard npm run format:check command in local verification and CI.
+Changed: Commit e7bc27e pins LF for client/src using .gitattributes.
+A fresh Windows checkout passed the standard formatter check and lint,
+and Vite reported a successful build. Backend tests passed 94/94 and
+the contract checker passed 66/66 examples. See checks/gates-final.txt.
+Rejected: Using --end-of-line auto as the verification command. It was
+used to diagnose the checkout issue before applying the repository fix.
