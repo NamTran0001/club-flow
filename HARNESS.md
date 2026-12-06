@@ -64,7 +64,7 @@ Git history is the spine that makes every claim in this dossier checkable.
 |---|---|---|---|---|---|---|
 | **Backend tests** | Backend unit tests (JWT, password hashing, RBAC, helpers) and HTTP integration tests covering rules R1–R8 and security checks S1–S5 against PostgreSQL 17 (84 tests across 9 suites) | Node.js built-in test runner (`node:test`) | `cd server && npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `8ed55df` (CI workflow `.github/workflows/ci.yml`); sequential runner `--test-concurrency=1` added in PA#4 | CI Run `#4`, commit `5fbfdab` (negative test breaking `applicationCode` failed `Backend Tests` with exit code 1; turned green in CI Run `#5`, commit `677a1cb`). Earlier local red runs also caught S1/S4 in `executive-applications.test.js` (fixed in `2294f83`) and R6 (fixed in `5e2c2e5`). |
 | **Frontend build** | React 18 + Vite 6 production bundle compilation (`client/dist/`) | Vite 6 (`vite build`) | `cd client && npm run build` | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `38c0dad` (PA#3 client setup) & `8ed55df` (CI workflow `.github/workflows/ci.yml`) | Local build fails immediately on syntax or missing-import errors; verified green in CI Run `#1` (`8ed55df`), `#4` (`5fbfdab`), and `#5` (`677a1cb`). |
-| **API contract check** | Verifies the live Express server responses (status codes and JSON field shapes) against every example in `docs/api/*.md` | `tools/contract-check.mjs` (Node.js) | `node tools/contract-check.mjs --base http://localhost:3001` | Local (manual, against a running seeded server) | PA#4 contract tooling | Caught contract/fixture mismatches during PA#4 before fixes `a8216a0` / `b61d81f` and `5e2c2e5`. |
+| **API contract check** | Verifies the live Express server responses (status codes and JSON field shapes) against every example in `docs/api/*.md` | `tools/contract-check.mjs` (Node.js) | `node tools/contract-check.mjs --base http://localhost:3001` | Local only (manual, against a freshly seeded server with `APP_TODAY=2026-10-20`; **not** part of GitHub Actions CI) | PA#4 contract tooling | Caught contract/fixture mismatches during PA#4 before fixes `a8216a0` / `b61d81f` and `5e2c2e5`; verified 66/66 pass (48/48 README endpoints, exit code 0) in `checks/gates-final.txt` on a clean seeded database. |
 | **Formatter / Linter** | *Not configured* | None | N/A | N/A | N/A | N/A — documented as a known gap in §1 and §7. |
 
 ---
@@ -83,9 +83,10 @@ cd clubflow-fresh
 git checkout <submission-commit>
 ```
 
-> **Current submission state (verified at audit time):** `HEAD` is `52ebfcc` on branch `tv1/PA5`, and `tv1/PA5` is pushed and up-to-date with `origin/tv1/PA5` (both resolve to `52ebfcc`). No `final` tag exists yet (`git tag -l` returns empty). The PA#5 evidence files (`.github/workflows/ci.yml` `8ed55df`, `checks/gates-final.txt` `db1653a`, `checks/ci-runs.png` `0853096`) are committed in this history. The documentation commits in this session (HARNESS.md, checks/gates-final.txt, SELF_ASSESSMENT_REPORT.md) are applied on top of `52ebfcc`; the `final` tag must be created pointing to that final submission commit and the branch + tag pushed to `origin` before zipping. Do not claim a submission commit or create the tag until those commits are in place.
+> **Current submission state (verified at audit time):** `HEAD` is `ba32f4a` on branch `tv1/PA5`, and the existing `final` tag currently points to `ba32f4a`. The PA#5 evidence files (`.github/workflows/ci.yml` `8ed55df`, `checks/ci-runs.png` `0853096`, `checks/gates-final.txt`, and `checks/human-gate-*.png` `4a5b964`/`52ebfcc`) are in place, and the final documentation/evidence updates (`AI-LOG.md`, `HARNESS.md`, `SELF_ASSESSMENT_REPORT.md`, `checks/gates-final.txt`) are applied on top of `ba32f4a`. Once committed, the `final` tag must be moved to that submission commit and `tv1/PA5` + `final` pushed to `origin` before rebuilding the ZIP.
 
 ### 1. Setup & Frontend build gate (`client/`)
+
 ```sh
 cd client
 npm ci --ignore-scripts
@@ -93,6 +94,7 @@ npm run build
 ```
 
 ### 2. Setup & Backend test gate (`server/`)
+
 Requires a running **PostgreSQL 17** instance. Copy `server/.env.example` to `server/.env`
 and set:
 - `DATABASE_URL` — PostgreSQL connection string (e.g. `postgresql://clubflow:clubflow@localhost:5432/clubflow`)
@@ -100,6 +102,7 @@ and set:
 - `APP_TODAY` — `2026-10-20` (keeps `campaign_001` inside its open application window)
 
 Then run:
+
 ```sh
 cd ../server
 npm ci --ignore-scripts
@@ -107,12 +110,26 @@ npm run seed
 npm test
 ```
 
-### 3. API contract gate (against a live server)
-In one terminal, start the seeded backend (`cd server && npm run seed && npm start`), then
-from the repository root run:
-```sh
+### 3. API contract gate (manual, against a live server)
+
+This gate is **manual-only** (not executed in `.github/workflows/ci.yml`). Because `tools/contract-check.mjs` runs all 66 examples sequentially and state carries over across requests — including mutating `POST`, `PUT`, `PATCH`, and `DELETE` calls (creating `application_102`, screening `application_007`, opening `campaign_003`, closing `campaign_001`, deleting `slot_900` and `position_103`, and updating assessments, results, and schedules) — re-running against an already-mutated database will fail.
+
+Before running, stop any existing server, reseed the database, and start the backend with `APP_TODAY=2026-10-20` in Windows PowerShell (otherwise `getEffectiveApplicationTime()` falls back to `Date.now()`, which fails open-window checks after `2026-10-30`):
+
+```powershell
+cd server
+npm run seed
+$env:APP_TODAY = "2026-10-20"
+npm start
+```
+
+Then, from the repository root, run the gate **once** per seed:
+
+```powershell
 node tools/contract-check.mjs --base http://localhost:3001
 ```
+
+Recorded clean run in `checks/gates-final.txt`: `66/66 examples answered as written; 0 FAIL line(s)` (`48/48` README endpoints covered, exit code `0`).
 
 ---
 
@@ -125,6 +142,7 @@ hard constraint — the file uses **MUST / NEVER / must** throughout and has no 
 instructed by the team"* on the contract/mock never-rule. The rules fall into six groups.
 
 ### 2.1 Tech stack & project structure (§1) — *what the assistant may build with*
+
 - **What:** Client is React 18 + Vite 6 + React Router 7 + bundled Plain CSS; mock is
   `mock/server.mjs` (Node built-ins only); the contract is `docs/api/`; the Vite proxy sends
   `/api` to `http://localhost:3001`; the server is Express 4 + PostgreSQL 17 via `pg` +
@@ -136,6 +154,7 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 - **Enforced by:** the build gate, the test gate, and review.
 
 ### 2.2 API contract & data rules (§2) — *no invented or hardcoded data*
+
 - **What:** `docs/api/` is the single source of truth; call only documented endpoints; all
   HTTP goes through `apiRequest` in `client/src/api/client.js` with relative paths; never
   hardcode domain data (campaigns, positions, counts, …); every data screen must implement
@@ -146,6 +165,7 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 - **Enforced by:** the contract gate (field shapes) and review against `MOCK_MODE`.
 
 ### 2.3 Routing, auth & shared state (§3) — *correct session and navigation behaviour*
+
 - **What:** read the user/token via `useAuth()`; protect routes with `ProtectedRoute`; every
   route in `FRONTEND.md` must work on direct URL/reload; after a mutation update UI from the
   API response without a page reload; on C7 closing the drawer must preserve
@@ -154,6 +174,7 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 - **Enforced by:** review and the client build.
 
 ### 2.4 Forms & validation (§4) — *accessible, recoverable forms*
+
 - **What:** every input/select/textarea has a visible `<label htmlFor>`; validate on the
   client and show one error per field via `aria-describedby` / `aria-invalid`; map
   `400 VALIDATION_ERROR` `error.details` onto fields; preserve entered values after an error;
@@ -162,6 +183,7 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 - **Enforced by:** review; the server-side validation gate (`npm test`) covers the API half.
 
 ### 2.5 Responsive, semantic & "Fix These" rules (§5) — *the PA#2 design law, carried forward*
+
 - **What:** usable at 360/768/1280px with zero horizontal page scroll; 44px tap targets;
   `<header>/<nav>/<main>/<footer>` landmarks, exactly one `<h1>`, no skipped heading levels,
   `<button>` for actions and `<Link>/<a>` for navigation; W3C Nu Html Checker with 0 errors;
@@ -172,6 +194,7 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
 - **Enforced by:** W3C validator (manual) and review.
 
 ### 2.6 Never list (§6) — *the hard prohibitions*
+
 - **What (current, after PA#4):**
   1. Never edit `docs/api/` or `mock/` unless the team agrees to a contract change — stop and
      report instead.
@@ -193,6 +216,7 @@ instructed by the team"* on the contract/mock never-rule. The rules fall into si
   and diff review (item 9 — the team reads the diff of every test/gate file).
 
 ### 2.7 Redundancy / staleness audit (honest findings)
+
 - **Redundant but harmless:** "no external CDNs" appears in both §1 and §6; the "Fix These"
   list restates PA#2 grading criteria that are also in §5.
 - **Mildly stale:** §1 still describes the **mock** API and the proxy to `localhost:3001`.
@@ -241,6 +265,7 @@ All hashes are 7-character short hashes that resolve uniquely in this repository
 are run from the repository root.
 
 ### 4.1 The rules-file history itself
+
 ```
 git log --oneline HEAD -- AGENTS.md
 # 4b5241d  fix(pa4): run tests on DATABASE_URL, add R5/R6/R8/S3 coverage and complete submission docs
@@ -253,6 +278,7 @@ git show 4b5241d -- AGENTS.md   # PA#4 server line + 5 never-rules
 ```
 
 ### 4.2 Incident → fix commits (each is an ancestor of HEAD; verified with `git merge-base --is-ancestor`)
+
 | Incident (what the assistant got wrong) | Caught by | Fix commit | Rule added / relied on |
 |---|---|---|---|
 | **S1 SQL injection** — `search=' OR '1'='1'` returned all 8 rows; `sortBy`/`page` reached SQL as `[object Object]`/`NaN` (500). | S1/S2 HTTP integration test (`server/test/integration/executive-applications.test.js`, `api.test.js`) | `2294f83` (parameterized `ILIKE` + allowlist) and `312f7cb` (pagination/sort/body hardening) | §6.8 no string-built SQL, allowlist sort/filter |
@@ -263,6 +289,7 @@ git show 4b5241d -- AGENTS.md   # PA#4 server line + 5 never-rules
 | **Commit hygiene** — debug artifacts (`server/*_out.txt`, `repro.test.js`) committed in `04ab90e`. | human diff review | reverted in `ddcbd0b` | §6.9 spirit (keep the history clean) |
 
 ### 4.3 Where each motivation is recorded
+
 The *Reason* column above is grounded in `AI-LOG.md` entries, which the rubric accepts as a
 valid motivation source ("an incident in Self-review, an AI-LOG.md entry, or a team decision"):
 
@@ -275,6 +302,7 @@ valid motivation source ("an incident in Self-review, an AI-LOG.md entry, or a t
 - 500s on bad pagination/sort/body — `AI-LOG.md`, **2026-12-05** (re-audit): *"Validation 500s found by the backend audit … Fixed with `parsePagination`, a null-prototype allowlist … `req.body ?? {}`."*
 
 ### 4.4 What is *inferred* vs *directly evidenced*
+
 - **Directly evidenced:** the three rule-change commits and their diffs; the fix commits and
   their diffs; the `AI-LOG.md` text quoted above; the existence (or absence) of CI, hooks, and
   linter configs.
@@ -294,23 +322,15 @@ drawn from §4.2, §4.3, `AI-LOG.md`, and `git log`; nothing here is invented.
 
 | Milestone | Incident (what the assistant produced) | Caught by | Fix commit | Rule added / relied on |
 |-----------|----------------------------------------|-----------|------------|------------------------|
+| PA#2 | Position `<fieldset>` blocks in `index.html` stayed stacked in a single column at `1280px` instead of adapting to a multi-column grid | DevTools `1280px` viewport check (`AI-LOG.md` PA#2 Entry 2) | `309937d` (`index.html`, `styles.css` `.positions-grid`) | `AGENTS.md` PA#2 `01c8fb0` responsive layout at `1280px` (carried into PA#3 §5) |
+| PA#2 | All `<details class="app-detail">` drawers in `review.html` were collapsed by default with JS disabled, hiding motivation, CV, notes, and buttons, and skipped heading levels | DevTools Accessibility pane + JS-disabled check (`AI-LOG.md` PA#2 Entry 3) | `ea1d055` (`#a01`–`#a08` `open` attribute; `<section class="panel">` + `<h2>`) | `AGENTS.md` §5 no skipped heading levels & accessible controls |
+| PA#3 | `ExecApplicationsPage.jsx` used two raw `fetch` calls instead of `apiRequest`, and `ExecutiveSchedulePage.jsx`, `ExecutiveResultsPage.jsx`, `InterviewerInterviewsPage.jsx` used wrapped `<label>` elements without `htmlFor`/`id` | Compliance review against `AGENTS.md` §2 & §4 (`AI-LOG.md` PA#3 Entry 6) | `38c0dad` | `AGENTS.md` §2 (single `apiRequest` client) & §4 (`<label htmlFor>`) |
 | PA#4 | `search=' OR '1'='1'` returned all 8 rows (S1 SQL injection); `sortBy`/`page` reached SQL as `[object Object]`/`NaN` (500) | Automated test gate — S1/S2 HTTP integration test (`server/test/integration/executive-applications.test.js`, `api.test.js`) | `2294f83`, `312f7cb` | §6.8 no string-built SQL; allowlist sort/filter |
 | PA#4 | `internalNotes` / `positionName` leak — first review query omitted the positions join and ignored `search` (S4) | Automated test gate — S4 response test | `2294f83` | §6.5 never expose `internalNotes` |
 | PA#4 | R6 wrong conflict model — assistant followed the old contract and rejected a conflicting `PATCH` with `409`; the rubric expects both overlapping rows stored as `CONFLICT` | Automated test gate — R6 test (red) + rubric re-read | `5e2c2e5` | §6.1 contract change only when the team agrees; §6.9 never edit a test to pass |
 | PA#4 | Debug artifacts (`server/*_out.txt`, `repro.test.js`) committed in `04ab90e` | Human diff review | reverted in `ddcbd0b` | §6.9 spirit (keep history clean) |
 
-Milestone coverage check: All four documented incidents are from PA#4. I searched the PA#3-era history
-(`git log --oneline 01c8fb0..38c0dad`) and `AI-LOG.md` for a genuine PA#3 incident — an assistant error
-caught by a check, with a fix commit and supporting evidence. PA#3-era "fix" commits exist
-(e.g. `f404ab4` align campaign API contract and mock; `518c8d1`/`0a46ba0` align mock server and seed
-data; `c146fb8`/`b8dfcc7` mock fixes; `d970dbd` add Loading/Error/Empty components), but none is
-documented as an error caught by a check with a fix commit, and `AI-LOG.md` contains no PA#3 entry
-(every entry is dated 2026-12-01 to 2026-12-05, i.e. PA#4/PA#5). Therefore the rubric requirement for
-incidents "from at least two milestones" remains **unmet**.
-
-> **Human confirmation required:** No PA#3 caught incident is documented in the repository. Confirm
-> whether one exists (and provide its detection method, fix commit, and supporting evidence) before
-> submission. Do not fabricate a PA#3 incident.
+Milestone coverage check: Verified incidents span **three milestones** (PA#2, PA#3, and PA#4), with automated test-gate catches in PA#4 and DevTools/JS-disabled/compliance-review catches in PA#2 and PA#3. Every commit named above (`309937d`, `ea1d055`, `38c0dad`, `2294f83`, `312f7cb`, `5e2c2e5`, `ddcbd0b`) exists in Git history and matches the corresponding `AI-LOG.md` entry.
 
 ## 6. Human gates
 
@@ -318,17 +338,19 @@ Steps not handed to the assistant, and where each is recorded:
 
 | Human-gated step | Who ran it | Where recorded |
 |------------------|------------|----------------|
-| DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Performed by a human: TV1 – Trần Văn Nam (date not recorded in the repository) | `checks/gates-final.txt` (committed at HEAD; last touched in `db1653a`; shows "No new migrations to apply." / "Seeded 11 users, 3 campaigns, 9 slots, 10 applications." / "CV files stored in .../server/uploads"); `server/scripts/seed.js`; `server/migrations/` |
-| Pushing to the submission branch (`tv1/PA5`) | Done at audit time — `tv1/PA5` pushed and up-to-date with `origin/tv1/PA5` (both resolve to `52ebfcc`); verified with `git rev-parse tv1/PA5` = `git rev-parse origin/tv1/PA5`. After the documentation commits in this session, the branch will be one commit ahead of `origin` and must be pushed again so the submission commit is on the remote. | `git remote -v` (`origin` = https://github.com/NamTran0001/club-flow); `git rev-parse tv1/PA5` = `52ebfcc` = `git rev-parse origin/tv1/PA5` |
-| Confirming an interview schedule (C9) | TV1 – Trần Văn Nam | `checks/human-gate-c9-confirmed.png` |
-| Publishing a result (C10) | TV1 – Trần Văn Nam | `checks/human-gate-c10-published.png` |
-| Uploading a real CV (S5) | TV1 – Trần Văn Nam (CV contents and personal information intentionally not exposed) | `checks/human-gate-s5-01-cv-selected.png`; `checks/human-gate-s5-02-application-submitted.png`; `checks/human-gate-s5-03-cv-retrieved.png` |
+| DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Performed by TV1 – Trần Văn Nam for `checks/gates-final.txt` (`db1653a`, 2026-12-06); clean reseed + `APP_TODAY=2026-10-20` contract-check run also recorded in `checks/gates-final.txt` (2026-12-06) | `checks/gates-final.txt` (`db1653a` and appended contract-check section); `server/scripts/seed.js`; `server/migrations/` |
+| Pushing to the submission branch (`tv1/PA5`) | TV1 – Trần Văn Nam (`52ebfcc`, `ba32f4a`); after the current documentation updates are committed, `tv1/PA5` and `final` must be pushed again | `git remote -v` (`origin` = https://github.com/NamTran0001/club-flow); `AGENTS.md` §6 (never commit secrets) |
+| Confirming an interview schedule (C9 — makes schedule read-only) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-c9-confirmed.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |
+| Publishing a result (C10 — notifies applicant) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-c10-published.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |
+| Uploading a real CV (S5 — real personal PDF not delegated/committed) | TV1 – Trần Văn Nam (`4a5b964`, `52ebfcc`, 2026-12-06) | `checks/human-gate-s5-01-cv-selected.png`; `checks/human-gate-s5-02-application-submitted.png`; `checks/human-gate-s5-03-cv-retrieved.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`) |
+| Capturing Actions run evidence (`checks/ci-runs.png`) & diff review of test/gate files | TV2 – Lai Phạm Như Phúc (`0853096`, 2026-12-06) | `checks/ci-runs.png`; `AI-LOG.md` (`2026-12-06`, `Tool: none`, and `2026-12-03` `git diff server/test` checks) |
+
+Work intentionally not delegated to the assistant: irreversible C9/C10 state transitions, real personal CV uploads (S5), Actions screenshot capture, and human diff/branch verification are recorded under `Tool: none` in `AI-LOG.md` (`2026-12-06`). `server/.env.example` lists all required environment variables without live secrets, and no secret has been committed in Git history.
 
 ### Remaining human actions
 
 1. **Tag the submission commit `final`.** After the documentation commits are in place, create the `final` tag pointing to the submission commit (`git tag final <submission-commit>`) and verify `git rev-parse final` matches that commit. Do not create the tag or claim a submission commit before the commits are in place.
 2. **Push the branch and tag.** Push `tv1/PA5` and the `final` tag to `origin` so the submission commit and tag are on the remote (`git push origin tv1/PA5` and `git push origin final`).
-3. **Run the contract gate against a live seeded server and append its output to `checks/gates-final.txt`.** This requires PostgreSQL access (`DATABASE_URL`, `JWT_SECRET`, `APP_TODAY=2026-10-20`) that was not available in this audit environment; a teammate with database access must run `node tools/contract-check.mjs --base http://localhost:3001` against the seeded server at the submission commit and paste the genuine output + exit code into `checks/gates-final.txt`.
 
 ## 7. What we would change
 

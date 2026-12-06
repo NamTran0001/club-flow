@@ -648,3 +648,174 @@ Command: `node tools/contract-check.mjs --base http://localhost:3001`
 This gate requires a live, seeded Express server backed by PostgreSQL 17 (`DATABASE_URL`, `JWT_SECRET`, `APP_TODAY=2026-10-20`) started via `cd server && npm run seed && npm start`.
 Result: could not be run here. PostgreSQL superuser access (to create the `clubflow` user/database and run `npm run seed`) was not available in this environment (`psql -U postgres -w` fails: password authentication required; no superuser password known). Therefore no genuine contract-check output or exit code was obtained against a seeded server at the submission commit.
 Action: a teammate with database access must run the command above against the seeded server at the `final` commit and paste the genuine output + exit code into this file before submission. The tool itself has been verified syntactically valid (`node --check tools/contract-check.mjs` → exit 0) and exits non-zero on any FAIL, so it is a genuine gate that can fail.
+
+
+## API contract check — executed against clean seeded server (APP_TODAY=2026-10-20)
+Environment: `APP_TODAY=2026-10-20`, freshly seeded database (`npm --prefix server run seed` → 11 users, 3 campaigns, 9 slots, 10 applications), `node src/server.js` listening on `http://0.0.0.0:3001`.
+Command: `node tools/contract-check.mjs`
+Exit code: 0
+
+```text
+contract-check — 66 example(s) in 10 file(s) of docs\api, sent to http://localhost:3001
+sign-in example: POST /api/auth/login (auth.md:36)
+
+PASS  applications.md:100  POST /api/applications → 409 (61 ms)
+PASS  applications.md:131  POST /api/applications → 201 (32 ms)
+        note : $.data.id: example "application_009", answer "application_102"
+        note : $.data.applicationCode: example "A09", answer "A102"
+        note : $.data.submittedAt: example "2026-10-18T10:15:00+07:00", answer "2026-12-06T08:49:27.964Z"
+PASS  applications.md:166  POST /api/applications → 400 (17 ms)
+PASS  applications.md:198  POST /api/applications → 400 (12 ms)
+PASS  applications.md:230  POST /api/applications → 400 (8 ms)
+PASS  applications.md:274  POST /api/applications → 409 (14 ms)
+PASS  applications.md:329  GET /api/applications/me?status=PENDING&page=1&limit=10 → 200 (27 ms)
+        note : $.data[0].id: example "application_009", answer "application_102"
+        note : $.data[0].applicationCode: example "A09", answer "A102"
+        note : $.data[0].submittedAt: example "2026-10-18T10:15:00+07:00", answer "2026-12-06T08:49:27.964Z"
+PASS  applications.md:367  GET /api/applications/me?status=SHORTLISTED&page=1&limit=10 → 200 (7 ms)
+        note : $.data[0].submittedAt: example "2026-10-18T09:20:00+07:00", answer "2026-10-18T02:20:00.000Z"
+        note : $.data[1].submittedAt: example "2026-10-18T09:15:00+07:00", answer "2026-10-18T02:15:00.000Z"
+        note : $.data[2].submittedAt: example "2025-10-10T09:00:00+07:00", answer "2025-10-10T02:00:00.000Z"
+        note : $.data[2].interview.startTime: example "2025-11-05T09:20:00+07:00", answer "2025-11-05T02:20:00.000Z"
+        note : $.data[2].interview.endTime: example "2025-11-05T09:40:00+07:00", answer "2025-11-05T02:40:00.000Z"
+PASS  applications.md:463  GET /api/applications/application_001 → 200 (8 ms)
+        note : $.data.cvSizeBytes: example 1468006, answer 438
+        note : $.data.submittedAt: example "2026-10-18T09:15:00+07:00", answer "2026-10-18T02:15:00.000Z"
+PASS  applications.md:499  GET /api/applications/application_001 → 200 (4 ms)
+        note : $.data.cvSizeBytes: example 1468006, answer 438
+        note : $.data.submittedAt: example "2026-10-18T09:15:00+07:00", answer "2026-10-18T02:15:00.000Z"
+PASS  applications.md:536  GET /api/applications/application_003 → 403 (3 ms)
+PASS  applications.md:582  GET /api/applications?campaignId=campaign_001&status=SHORTLISTED&sortBy=submittedAt&order=asc&page=1&limit=10 → 200 (6 ms)
+        note : $.data: 1 item(s) in the example, 5 in the answer
+        note : $.data[0].submittedAt: example "2026-10-18T09:15:00+07:00", answer "2026-10-18T02:15:00.000Z"
+PASS  applications.md:639  PATCH /api/applications/application_007/screening → 200 (20 ms)
+        note : $.data.reviewedAt: example "2026-10-20T14:30:00+07:00", answer "2026-12-06T08:49:28.239Z"
+PASS  applications.md:688  GET /api/applications/statistics?campaignId=campaign_001 → 200 (4 ms)
+PASS  applications.md:736  GET /api/applications/export?campaignId=campaign_001 → 200 (6 ms)
+        note : the example shows no body, the answer has applicationCode,studentId,fullName,email,positionName,status
+PASS  applications.md:771  GET /api/applications/application_001/cv → 200 (9 ms)
+        note : the example shows no body, the answer has %PDF-1.4 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj 2 
+PASS  assessments.md:56  PUT /api/interviews/interview_101/assessment → 200 (16 ms)
+        note : $.data.id: example "assessment_001", answer "assessment_0951b196-ecfa-4c9d-b0ee-e5e23f58b695"
+        note : $.data.submittedAt: example "2026-11-05T09:30:00+07:00", answer "2026-12-06T08:49:28.412Z"
+PASS  assessments.md:90  GET /api/interviews/interview_101/assessment → 200 (4 ms)
+        note : $.data.id: example "assessment_001", answer "assessment_0951b196-ecfa-4c9d-b0ee-e5e23f58b695"
+        note : $.data.submittedAt: example "2026-11-05T09:30:00+07:00", answer "2026-12-06T08:49:28.412Z"
+PASS  assessments.md:116  GET /api/interviews/interview_101/assessment → 403 (3 ms)
+        note : $.message: example "You are not assigned to this interview", answer "You cannot read this assessment"
+PASS  assessments.md:165  PUT /api/interviews/interview_101/assessment → 200 (7 ms)
+        note : $.data.id: example "assessment_001", answer "assessment_0951b196-ecfa-4c9d-b0ee-e5e23f58b695"
+        note : $.data.submittedAt: example "2026-11-05T09:45:00+07:00", answer "2026-12-06T08:49:28.570Z"
+PASS  auth.md:36  POST /api/auth/login → 200 (134 ms)
+PASS  auth.md:56  POST /api/auth/login → 401 (135 ms)
+PASS  auth.md:87  GET /api/auth/me → 200 (2 ms)
+PASS  auth.md:104  GET /api/auth/me → 401 (1 ms)
+PASS  auth.md:129  POST /api/auth/logout → 200 (2 ms)
+PASS  campaigns.md:41  GET /api/campaigns?page=1&limit=10 → 200 (51 ms)
+        note : $.data[0].applicationStartDate: example "2026-10-15T00:00:00+07:00", answer "2026-10-14T17:00:00.000Z"
+        note : $.data[0].applicationEndDate: example "2026-10-30T23:59:59+07:00", answer "2026-10-30T16:59:59.000Z"
+PASS  campaigns.md:113  GET /api/campaigns/campaign_001 → 200 (6 ms)
+        note : $.data.applicationStartDate: example "2026-10-15T00:00:00+07:00", answer "2026-10-14T17:00:00.000Z"
+        note : $.data.applicationEndDate: example "2026-10-30T23:59:59+07:00", answer "2026-10-30T16:59:59.000Z"
+PASS  campaigns.md:187  POST /api/campaigns → 201 (15 ms)
+        note : $.data.applicationStartDate: example "2026-12-01T00:00:00+07:00", answer "2026-11-30T17:00:00.000Z"
+        note : $.data.applicationEndDate: example "2026-12-15T23:59:59+07:00", answer "2026-12-15T16:59:59.000Z"
+        note : $.data.positions[0].id: example "position_301", answer "position_102"
+PASS  campaigns.md:246  POST /api/campaigns → 400 (4 ms)
+        note : $.error.details.name: example "Campaign name is required", answer "Campaign name is required (1-150 characters)"
+PASS  campaigns.md:313  PATCH /api/campaigns/campaign_003 → 200 (8 ms)
+        note : $.data.applicationEndDate: example "2026-12-15T23:59:59+07:00", answer "2026-12-15T16:59:59.000Z"
+PASS  campaigns.md:369  POST /api/campaigns/campaign_003/positions → 201 (5 ms)
+PASS  campaigns.md:424  PATCH /api/campaigns/campaign_003/positions/position_103 → 200 (5 ms)
+PASS  campaigns.md:468  GET /api/campaigns/campaign_001/slots → 200 (6 ms)
+        note : $.data[0].startTime: example "2026-11-05T09:00:00+07:00", answer "2026-11-05T02:00:00.000Z"
+        note : $.data[0].endTime: example "2026-11-05T09:20:00+07:00", answer "2026-11-05T02:20:00.000Z"
+PASS  campaigns.md:495  POST /api/campaigns/campaign_slots/slots → 201 (6 ms)
+        note : $.data[0].startTime: example "2026-12-20T09:20:00+07:00", answer "2026-12-20T02:20:00.000Z"
+        note : $.data[0].endTime: example "2026-12-20T09:40:00+07:00", answer "2026-12-20T02:40:00.000Z"
+PASS  campaigns.md:521  DELETE /api/campaigns/campaign_slots/slots/slot_900 → 200 (10 ms)
+PASS  campaigns.md:553  DELETE /api/campaigns/campaign_003/positions/position_103 → 200 (8 ms)
+PASS  campaigns.md:589  POST /api/campaigns/campaign_003/open → 200 (5 ms)
+PASS  campaigns.md:630  POST /api/campaigns/campaign_001/close → 200 (3 ms)
+PASS  campaigns.md:670  POST /api/campaigns/campaign_001/confirm → 409 (35 ms)
+        note : $.error.details.unreviewedApplications: 2 item(s) in the example, 3 in the answer
+        note : $.error.details.unassigned: 1 item(s) in the example, 5 in the answer
+        note : $.error.details.unassigned[0]: example "A05", answer "A01"
+PASS  campaigns.md:754  POST /api/campaigns/campaign_001/complete → 409 (10 ms)
+PASS  interviewers.md:31  GET /api/interviewers?campaignId=campaign_001 → 200 (5 ms)
+        note : $.data[0].id: example "u-int-content", answer "u-int-comms"
+        note : $.data[0].fullName: example "Phan Minh Đức", answer "Trần Thanh Tùng"
+        note : $.data[0].email: example "int-content@clubflow.test", answer "int-comms@clubflow.test"
+        note : $.data[0].assignments[0].positionIds[0]: example "position_001", answer "position_002"
+        note : $.data[1].id: example "u-int-comms", answer "u-int-content"
+        note : $.data[1].fullName: example "Trần Thanh Tùng", answer "Phan Minh Đức"
+        note : $.data[1].email: example "int-comms@clubflow.test", answer "int-content@clubflow.test"
+        note : $.data[1].assignments[0].positionIds[0]: example "position_002", answer "position_001"
+PASS  interviewers.md:80  GET /api/interviewers/me/assignments → 200 (4 ms)
+PASS  interviewers.md:120  GET /api/interviewers/me/interviews → 200 (6 ms)
+        note : $.data[0].startTime: example "2025-11-05T09:00:00+07:00", answer "2025-11-05T02:00:00.000Z"
+        note : $.data[0].endTime: example "2025-11-05T09:20:00+07:00", answer "2025-11-05T02:20:00.000Z"
+        note : $.data[1].startTime: example "2025-11-05T09:20:00+07:00", answer "2025-11-05T02:20:00.000Z"
+        note : $.data[1].endTime: example "2025-11-05T09:40:00+07:00", answer "2025-11-05T02:40:00.000Z"
+PASS  interviewers.md:195  GET /api/interviewers/u-int-content → 200 (4 ms)
+PASS  interviewers.md:246  PUT /api/interviewers/u-int-content/positions → 200 (7 ms)
+PASS  interviewers.md:306  GET /api/interviewers/u-int-content/availability?campaignId=campaign_001 → 200 (6 ms)
+        note : $.data[0].startTime: example "2026-11-05T09:00:00+07:00", answer "2026-11-05T02:00:00.000Z"
+        note : $.data[0].endTime: example "2026-11-05T11:00:00+07:00", answer "2026-11-05T04:00:00.000Z"
+PASS  interviewers.md:356  PUT /api/interviewers/u-int-content/availability → 200 (8 ms)
+        note : $.data.slots[0].id: example "availability_001", answer "availability_0d3e57d7-6600-44e0-bc39-d6332c6b14c5"
+        note : $.data.slots[0].startTime: example "2026-11-05T09:00:00+07:00", answer "2026-11-05T02:00:00.000Z"
+        note : $.data.slots[0].endTime: example "2026-11-05T11:00:00+07:00", answer "2026-11-05T04:00:00.000Z"
+        note : $.data.slots[1].id: example "availability_002", answer "availability_4dccbb23-7995-4ba1-b9e3-91856764a266"
+        note : $.data.slots[1].startTime: example "2026-11-05T11:20:00+07:00", answer "2026-11-05T04:20:00.000Z"
+        note : $.data.slots[1].endTime: example "2026-11-05T12:00:00+07:00", answer "2026-11-05T05:00:00.000Z"
+PASS  notifications.md:55  GET /api/notifications → 200 (7 ms)
+        note : $.data[0].createdAt: example "2025-11-06T10:00:00+07:00", answer "2025-11-06T03:00:00.000Z"
+PASS  notifications.md:82  GET /api/notifications → 200 (3 ms)
+PASS  notifications.md:125  PATCH /api/notifications/notification_001 → 200 (5 ms)
+        note : $.data.createdAt: example "2025-11-06T10:00:00+07:00", answer "2025-11-06T03:00:00.000Z"
+PASS  results.md:64  GET /api/applications/application_101/result → 200 (3 ms)
+PASS  results.md:87  GET /api/applications/application_003/result → 200 (4 ms)
+PASS  results.md:140  PUT /api/applications/application_101/result → 200 (6 ms)
+        note : $.data.decidedAt: example "2026-11-06T09:00:00+07:00", answer "2026-12-06T08:49:29.244Z"
+PASS  results.md:193  POST /api/applications/application_101/result/publish → 200 (7 ms)
+        note : $.data.decidedAt: example "2026-11-06T09:00:00+07:00", answer "2026-12-06T08:49:29.244Z"
+        note : $.data.publishedAt: example "2026-11-06T10:00:00+07:00", answer "2026-12-06T08:49:29.250Z"
+PASS  results.md:217  GET /api/applications/application_101/result → 200 (4 ms)
+PASS  schedules.md:102  GET /api/rooms → 200 (3 ms)
+PASS  schedules.md:150  POST /api/campaigns/campaign_001/schedule/generate → 200 (29 ms)
+PASS  schedules.md:191  GET /api/campaigns/campaign_001/schedule → 200 (7 ms)
+        note : $.data.entries[0].startTime: example "2026-11-05T09:40:00+07:00", answer "2026-11-05T02:40:00.000Z"
+        note : $.data.entries[0].endTime: example "2026-11-05T10:00:00+07:00", answer "2026-11-05T03:00:00.000Z"
+        note : $.data.entries[1].room.id: example "room_c", answer "room_a"
+        note : $.data.entries[1].room.name: example "Phòng C", answer "Phòng A"
+        note : $.data.entries[1].startTime: example "2026-11-05T09:00:00+07:00", answer "2026-11-05T02:00:00.000Z"
+        note : $.data.entries[1].endTime: example "2026-11-05T09:20:00+07:00", answer "2026-11-05T02:20:00.000Z"
+        note : $.data.entries[2].room.id: example "room_b", answer "room_a"
+        note : $.data.entries[2].room.name: example "Phòng B", answer "Phòng A"
+        note : $.data.entries[2].startTime: example "2026-11-05T09:20:00+07:00", answer "2026-11-05T02:20:00.000Z"
+        note : $.data.entries[2].endTime: example "2026-11-05T09:40:00+07:00", answer "2026-11-05T02:40:00.000Z"
+        note : $.data.entries[3].room.id: example "room_a", answer "room_b"
+        note : $.data.entries[3].room.name: example "Phòng A", answer "Phòng B"
+        note : $.data.entries[3].startTime: example "2026-11-05T09:20:00+07:00", answer "2026-11-05T02:20:00.000Z"
+        note : $.data.entries[3].endTime: example "2026-11-05T09:40:00+07:00", answer "2026-11-05T02:40:00.000Z"
+        note : $.data.entries[4].reason: example "No common availability: the applicant is free 09:00–09:20 w, answer "Applicant and interviewer have no common availability"
+PASS  schedules.md:348  GET /api/interviews/interview_001/assessment → 404 (3 ms)
+PASS  schedules.md:366  PUT /api/interviews/interview_001/assessment → 409 (6 ms)
+PASS  schedules.md:478  PATCH /api/campaigns/campaign_001/schedule/entries/interview_003 → 409 (9 ms)
+PASS  schedules.md:535  POST /api/campaigns/campaign_001/schedule/entries/interview_001/resolve → 200 (6 ms)
+        note : $.data.updatedEntries: 2 item(s) in the example, 1 in the answer
+        note : $.data.updatedEntries[0].startTime: example "2026-11-05T09:40:00+07:00", answer "2026-11-05T02:40:00.000Z"
+        note : $.data.updatedEntries[0].endTime: example "2026-11-05T10:00:00+07:00", answer "2026-11-05T03:00:00.000Z"
+PASS  schedules.md:645  POST /api/campaigns/campaign_001/schedule/entries → 409 (10 ms)
+        note : $.message: example "Applicant and interviewer must both be available", answer "The applicant is not available at this time"
+PASS  schedules.md:699  PUT /api/campaigns/campaign_001/schedule → 200 (5 ms)
+        note : $.data.savedAt: example "2026-11-05T12:00:00+07:00", answer "2026-12-06T08:49:29.337Z"
+PASS  schedules.md:741  GET /api/campaigns/campaign_001/schedule/export → 200 (6 ms)
+        note : the example shows no body, the answer has "applicationCode","applicantName","positionName","interviewe
+PASS  schedules.md:791  POST /api/campaigns/campaign_001/schedule/entries/interview_001/complete → 409 (6 ms)
+
+PASS  README.md  every endpoint in the table has an example (48/48)
+
+66/66 examples answered as written; 0 FAIL line(s)
+```
