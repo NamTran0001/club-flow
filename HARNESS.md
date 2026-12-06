@@ -6,11 +6,15 @@ It is assembled from the repository's Git history; where this file and the histo
 the history counts.
 
 **Ownership of this file (PA#5).**
-Member 1 (24127106 — Lai Phạm Như Phúc) wrote the *Harness overview*, *Rules the assistant
+- Member 1 (24127459 — Trần Văn Nam) wrote the *Harness overview*, *Rules the assistant
 must follow*, *Rules file timeline*, and *Evidence index* sections below. The remaining
 rubric sections (Team roster, Gates table, How to run them, Self-review, Human gates, What
 we would change) are owned by the other members and are marked `TODO(PA#5)` so they can be
 filled without overwriting this work.
+
+- Member 2 (24127106 — Lai Phạm Như Phúc): The gates, How to run them, CI workflow
+verification (.github/workflows/ci.yml), and gate evidence (checks/gates-final.txt,
+checks/ci-runs.png).
 
 ---
 
@@ -24,6 +28,7 @@ exist in the repository are listed.
 |---|---|---|
 | **Rules file** | `AGENTS.md` (repo root) | The instruction file the assistant reads before writing code. Defines the stack, the commands, the conventions, and a *Never list* for this product. It is the contract between the team and the assistant. |
 | **Assistant** | Claude Code, Gemini, OpenCode (DeepSeek/Claude variants) | Does the day-to-day work. Every session is declared in `AI-LOG.md` with tool, request, *Changed* and *Rejected*. |
+| **CI workflow** | `.github/workflows/ci.yml` | Runs `ClubFlow CI` on GitHub Actions on every `push` and `pull_request` (PostgreSQL 17 backend tests + Vite frontend build). Added in PA#5 (`8ed55df`). |
 | **Test gate** | `server/package.json` → `npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Runs the backend unit + HTTP integration tests. This is the gate that bites: rules R1–R8 and flaws S1–S5 each have a test named with their ID. |
 | **Contract gate** | `tools/contract-check.mjs` (`node tools/contract-check.mjs --base http://localhost:3001`) | Checks the running server's responses against every example in `docs/api/`. Fails if a field name, status, or example drifts from the contract. |
 | **Build gate** | `client/package.json` → `npm run build` (`vite build`) | Fails if the React client does not compile. |
@@ -40,14 +45,72 @@ Git history is the spine that makes every claim in this dossier checkable.
 
 **Honest limitations of the harness (verified, not assumed).**
 
-- There is **no CI workflow**: `.github/workflows/` does not exist in the repository.
-- There is **no pre-commit hook**: `.git/hooks/` contains only the default `*.sample` files.
-- There is **no formatter or linter gate**: no project-level ESLint/Prettier config exists
-  (the only `.eslintrc*` files are inside `server/node_modules/`). The gates that exist and
-  can fail are the **tests**, the **contract check**, and the **client build**.
-- The rules in `AGENTS.md` are therefore enforced by the three gates above plus human diff
-  review, not by an automated style checker. This is a known gap (see §7, *What we would
-  change*).
+- **CI was added late (in PA#5):** `.github/workflows/ci.yml` was added in commit `8ed55df`
+  during PA#5, so `checks/ci-runs.png` shows PA#5 runs only (including the intentional
+  negative-test red run `#4` at `5fbfdab` followed by the green revert run `#5` at
+  `677a1cb`), not earlier milestone runs.
+- **No pre-commit hook:** `.git/hooks/` contains only the default `*.sample` files.
+- **No formatter or linter gate:** no project-level ESLint/Prettier config exists (the only
+  `.eslintrc*` files are inside `server/node_modules/`). The gates that exist and can fail
+  are the **tests**, the **contract check**, and the **client build**.
+- The rules in `AGENTS.md` are therefore enforced by the three gates above, GitHub Actions
+  CI, and human diff review — not by an automated style checker. This is a known gap (see
+  §7, *What we would change*).
+
+---
+## The gates
+
+| Gate | What it checks | Tool | Command | Where it runs | Commit that added it | Run / commit where it went red |
+|---|---|---|---|---|---|---|
+| **Backend tests** | Backend unit tests (JWT, password hashing, RBAC, helpers) and HTTP integration tests covering rules R1–R8 and security checks S1–S5 against PostgreSQL 17 (84 tests across 9 suites) | Node.js built-in test runner (`node:test`) | `cd server && npm test` (`node --test --test-concurrency=1 test/**/*.test.js`) | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `8ed55df` (CI workflow `.github/workflows/ci.yml`); sequential runner `--test-concurrency=1` added in PA#4 | CI Run `#4`, commit `5fbfdab` (negative test breaking `applicationCode` failed `Backend Tests` with exit code 1; turned green in CI Run `#5`, commit `677a1cb`). Earlier local red runs also caught S1/S4 in `executive-applications.test.js` (fixed in `2294f83`) and R6 (fixed in `5e2c2e5`). |
+| **Frontend build** | React 18 + Vite 6 production bundle compilation (`client/dist/`) | Vite 6 (`vite build`) | `cd client && npm run build` | Local (manual) & GitHub Actions CI (`ClubFlow CI` on every `push` / `pull_request`) | `38c0dad` (PA#3 client setup) & `8ed55df` (CI workflow `.github/workflows/ci.yml`) | Local build fails immediately on syntax or missing-import errors; verified green in CI Run `#1` (`8ed55df`), `#4` (`5fbfdab`), and `#5` (`677a1cb`). |
+| **API contract check** | Verifies the live Express server responses (status codes and JSON field shapes) against every example in `docs/api/*.md` | `tools/contract-check.mjs` (Node.js) | `node tools/contract-check.mjs --base http://localhost:3001` | Local (manual, against a running seeded server) | PA#4 contract tooling | Caught contract/fixture mismatches during PA#4 before fixes `a8216a0` / `b61d81f` and `5e2c2e5`. |
+| **Formatter / Linter** | *Not configured* | None | N/A | N/A | N/A | N/A — documented as a known gap in §1 and §7. |
+
+---
+
+## How to run them
+
+- **GitHub Actions page:** https://github.com/NamTran0001/club-flow/actions
+- **Recorded final output:** `checks/gates-final.txt`
+- **CI screenshot:** `checks/ci-runs.png`
+
+From a fresh clone of the repository at tag `final`:
+
+```sh
+git clone https://github.com/NamTran0001/club-flow.git clubflow-fresh
+cd clubflow-fresh
+git checkout final
+```
+
+### 1. Setup & Frontend build gate (`client/`)
+```sh
+cd client
+npm ci --ignore-scripts
+npm run build
+```
+
+### 2. Setup & Backend test gate (`server/`)
+Requires a running **PostgreSQL 17** instance. Copy `server/.env.example` to `server/.env`
+and set:
+- `DATABASE_URL` — PostgreSQL connection string (e.g. `postgresql://clubflow:clubflow@localhost:5432/clubflow`)
+- `JWT_SECRET` — a random secret string (at least 32 characters; the server refuses to start without it)
+- `APP_TODAY` — `2026-10-20` (keeps `campaign_001` inside its open application window)
+
+Then run:
+```sh
+cd ../server
+npm ci --ignore-scripts
+npm run seed
+npm test
+```
+
+### 3. API contract gate (against a live server)
+In one terminal, start the seeded backend (`cd server && npm run seed && npm start`), then
+from the repository root run:
+```sh
+node tools/contract-check.mjs --base http://localhost:3001
+```
 
 ---
 
@@ -237,10 +300,7 @@ where it is recorded.
 
 ## 7. What we would change
 
-`TODO(PA#5 — Member 2/3)`. One paragraph: the first gate we would set up next time. (Member 1
-notes, for input: a **formatter/linter gate** and a **CI workflow** are the biggest current
-gaps — the harness has no `.github/workflows/` and no project-level ESLint/Prettier config, so
-style and cross-machine reproducibility rely on human review; see §1 *Limitations*.)
+On our next project, the first gate we would set up on day one is a **GitHub Actions CI workflow running a linter/formatter check (ESLint + Prettier) alongside the test suite on every push**. In ClubFlow, we only added `.github/workflows/ci.yml` in PA#5 (`8ed55df`) and never configured a project-level linter or formatter, which meant style consistency, unused imports, and cross-machine issues (such as parallel database seed race conditions and Windows-specific `cmd.exe` test failures) had to be caught late by manual diff review or local runs. Having CI with linting, formatting, and tests active from the first milestone would catch broken builds, debug artifacts (like `04ab90e`), and contract regressions automatically on every pull request before they ever reach `main`.
 
 ---
 
