@@ -216,7 +216,26 @@ Kept: The restored PA#2 and PA#3 entries and the existing self-review
 Changed: Added this Member 3 entry to record my use of ChatGPT for the
   PA#5 review. The gap was documented under criterion 4 in
   `SELF_ASSESSMENT_REPORT.md` at `72a85cc`.
-  
+
 Rejected: Left the historical `6/9 → 9/9` PA#3 scheduling-check claim out
   of the assessment pending verification of both runs. Commit `33d7c9a`
   establishes the documentation change. The checker totals require run evidence.
+
+## 2026-12-06 — Frontend gates and harness evidence
+
+Tool: ChatGPT.
+
+Asked for: Help configure frontend formatting and lint checks in CI,
+and document how to verify them for the PA#5 candidate.
+
+Kept: The existing backend tests and frontend build in GitHub Actions.
+
+Changed: Added Prettier and ESLint checks for `client/src`. The first
+formatter check identified 39 files. After formatting, the formatter,
+lint, and build passed locally. An intentional local lint probe at
+`3005479` triggered `no-debugger` (exit 1), and lint passed after the
+temporary file was removed (exit 0). Updated the assistant rules in
+`892c9dd` and documented the gate evidence in `6684724`.
+
+Rejected: Using the initial missing-config error as proof that ESLint
+caught a source-code issue. The `no-debugger` probe provides that evidence.
