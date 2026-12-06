@@ -318,16 +318,16 @@ Steps not handed to the assistant, and where each is recorded:
 
 | Human-gated step | Who ran it | Where recorded |
 |------------------|------------|----------------|
-| DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Not individually recorded | `checks/gates-final.txt` shows seed output ("Seeded 11 users, 3 campaigns, 9 slots, 10 applications"); `server/scripts/seed.js`; `server/migrations/` |
-| Pushing to the submission branch | Not recorded in the repository | Git history (branch tips and merge commits) |
-| Confirming an interview schedule (C9) | Not recorded as a separate human gate | `AI-LOG.md` §2026-12-05 references a live C1–C6 walk via `walk.mjs`; schedule confirmation is covered by API-level tests, not a recorded human walkthrough |
-| Publishing a result (C10) | Not recorded | R8 / results tests in `server/test/integration/rules-r5-r6-r8-s3.test.js`; `AI-LOG.md` §2026-12-05 (R8 assessment/publish flow) |
-| Uploading a real CV (S5) | Not recorded | S5 tests cover CV upload via magic bytes; `AI-LOG.md` §2026-12-01 (secure CV upload) |
+| DB reset / migrate / seed (`npm run seed`: migrations then deterministic demo data) | Performed by a human: TV1 – Trần Văn Nam (date not recorded in the repository) | `checks/gates-final.txt` (committed at HEAD; last touched in `db1653a`; shows "No new migrations to apply." / "Seeded 11 users, 3 campaigns, 9 slots, 10 applications." / "CV files stored in .../server/uploads"); `server/scripts/seed.js`; `server/migrations/` |
+| Pushing to the submission branch (`tv1/PA5`) | Not done — local tip `4a5b964` was not pushed to `origin/tv1/PA5` at the time of the previous audit; no push was performed | `git remote -v` (`origin` = https://github.com/NamTran0001/club-flow); `git rev-parse tv1/PA5` = `4a5b964` vs `git rev-parse origin/tv1/PA5` = `093c628` (13 commits behind); `git merge-base --is-ancestor 4a5b964 origin/tv1/PA5` = false; PR #19 (`74fefd3`) merged only the older `093c628`, not `4a5b964` |
+| Confirming an interview schedule (C9) | TV1 – Trần Văn Nam | `checks/human-gate-c9-confirmed.png` |
+| Publishing a result (C10) | TV1 – Trần Văn Nam | `checks/human-gate-c10-published.png` |
+| Uploading a real CV (S5) | TV1 – Trần Văn Nam (CV contents and personal information intentionally not exposed) | `checks/human-gate-s5-01-cv-selected.png`; `checks/human-gate-s5-02-application-submitted.png`; `checks/human-gate-s5-03-cv-retrieved.png` |
 
-> **Human confirmations still required (exact list):**
-> 1. Confirm who performed each human-gated step (DB reset/migrate/seed, pushing to the submission branch, confirming an interview schedule C9, publishing a result C10, uploading a real CV S5) and on what date — none of this is recorded in the repository.
-> 2. Confirm whether the intended submission commit should be tagged `final` (no `final` tag exists; `git tag -l` returns empty).
-> `AI-LOG.md` entries are assistant transcripts, not human-gate sign-offs; owners and dates must come from the team, not be inferred.
+### Remaining human actions
+
+1. **Push the submission branch.** The local branch `tv1/PA5` (tip `4a5b964`) has not been pushed to `origin/tv1/PA5` (remote tip `093c628`). Push `tv1/PA5` so the submission commit is on the remote.
+2. **Tag the submission commit `final`.** Still unconfirmed: no `final` tag exists (`git tag -l` returns empty). Confirm which commit is the intended submission commit and create the `final` tag pointing to it; do not create a tag or claim a submission commit without that confirmation.
 
 ## 7. What we would change
 
