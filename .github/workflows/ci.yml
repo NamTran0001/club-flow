@@ -1,0 +1,75 @@
+name: ClubFlow CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend-test:
+    name: Backend Tests (PostgreSQL 17)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: clubflow
+          POSTGRES_PASSWORD: clubflow
+          POSTGRES_DB: clubflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci --ignore-scripts
+
+      - name: Run migrations and seed
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://clubflow:clubflow@localhost:5432/clubflow
+          JWT_SECRET: ci-test-secret-key-at-least-32-characters-long
+          APP_TODAY: "2026-10-20"
+        run: npm run seed
+
+      - name: Run backend test suite
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://clubflow:clubflow@localhost:5432/clubflow
+          JWT_SECRET: ci-test-secret-key-at-least-32-characters-long
+          APP_TODAY: "2026-10-20"
+        run: npm test
+
+  frontend-build:
+    name: Frontend Build (Vite)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci --ignore-scripts
+
+      - name: Build client
+        working-directory: client
+        run: npm run build
