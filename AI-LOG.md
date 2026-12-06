@@ -204,8 +204,7 @@ Changed:
 
 Rejected: delegating irreversible C9/C10 state transitions, real personal CV uploads (S5), or final GitHub branch/tag operations to an assistant.
 
-## 2026-12-06 - Review the dossier against the rubric
-
+## 2026-12-06 — Review the dossier against the rubric
 Tool: ChatGPT.
 
 Asked for: Review the PA#5 rubric and `tv1/PA5` to identify gaps in the
