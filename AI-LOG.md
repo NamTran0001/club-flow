@@ -203,3 +203,21 @@ Changed:
 - TV2 (24127106 — Lai Phạm Như Phúc) captured the GitHub Actions workflow run history screenshot (`checks/ci-runs.png`, commit `0853096`) showing the intentional red→green CI verification (`5fbfdab` → `677a1cb`).
 
 Rejected: delegating irreversible C9/C10 state transitions, real personal CV uploads (S5), or final GitHub branch/tag operations to an assistant.
+
+## 2026-12-06 - Review the dossier against the rubric
+
+Tool: ChatGPT.
+
+Asked for: Review the PA#5 rubric and `tv1/PA5` to identify gaps in the
+  evidence and self-assessment.
+
+Kept: The restored PA#2 and PA#3 entries and the existing self-review
+  incidents. The dossier already covers three milestones.
+
+Changed: Added this Member 3 entry to record my use of ChatGPT for the
+  PA#5 review. The gap was documented under criterion 4 in
+  `SELF_ASSESSMENT_REPORT.md` at `72a85cc`.
+  
+Rejected: Left the historical `6/9 → 9/9` PA#3 scheduling-check claim out
+  of the assessment pending verification of both runs. Commit `33d7c9a`
+  establishes the documentation change. The checker totals require run evidence.
