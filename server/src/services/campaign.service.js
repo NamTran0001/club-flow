@@ -238,9 +238,10 @@ export async function createCampaign(body) {
 export async function updateCampaign(campaignId, body) {
   const existing = await findCampaignById(campaignId);
   if (!existing) throw makeError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found');
-  if (LOCKED_STATUSES.includes(existing.status)) {
-    throw makeError(409, 'CAMPAIGN_LOCKED', 'Confirmed campaign cannot be modified');
-  }
+  // TEMPORARY NEGATIVE TEST (PA#5): disable R7 lock check to verify CI fails
+  // if (LOCKED_STATUSES.includes(existing.status)) {
+  //   throw makeError(409, 'CAMPAIGN_LOCKED', 'Confirmed campaign cannot be modified');
+  // }
 
   const details = {};
   const updates = {};
