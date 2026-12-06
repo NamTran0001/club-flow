@@ -6,7 +6,7 @@ It is assembled from the repository's Git history; where this file and the histo
 the history counts.
 
 **Ownership of this file (PA#5).**
-Member 1 (24127106 — Lai Phạm Như Phúc) wrote the *Harness overview*, *Rules the assistant
+Member 1 (24127459 — Trần Văn Nam) wrote the *Harness overview*, *Rules the assistant
 must follow*, *Rules file timeline*, and *Evidence index* sections below. The remaining
 rubric sections (Team roster, Gates table, How to run them, Self-review, Human gates, What
 we would change) are owned by the other members and are marked `TODO(PA#5)` so they can be
