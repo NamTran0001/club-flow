@@ -1,11 +1,11 @@
-# ClubFlow PA#3 — Project Rules for AI Assistants (`AGENTS.md`)
+# ClubFlow PA#5 — Project Rules for AI Assistants (`AGENTS.md`)
 
 ## 1. Tech Stack & Project Structure
 - **Client (`client/`):** React 18 (`^18.3.1`), Vite 6 (`^6.0.0`), React Router (`react-router-dom ^7.18.7` with `BrowserRouter`), and bundled Plain CSS (continuing the PA#2 design system).
+- **Server (`server/`):** The PA#5 submission runs against the Express 4 API backed by PostgreSQL 17. The server connects through `pg` using `DATABASE_URL`. Schema changes go through migrations in `server/migrations/`. `bcryptjs` (not native `bcrypt`), `jsonwebtoken`, `multer`; `node --test` for tests. Routes → Middleware → Controllers → Services → Repositories → Database. Schema in `server/migrations/`; `npm run seed` is idempotent.
 - **Mock API (`mock/`):** `mock/server.mjs` and `mock/data/` using Node.js built-in modules only (`PORT=3001`, `MOCK_MODE=normal|slow|error|empty`).
 - **API Contract (`docs/api/`):** Authoritative specification (`README.md`, `auth.md`, `campaigns.md`, `applications.md`, `interviewers.md`, `schedules.md`, `assessments.md`, `results.md`, `notifications.md`).
 - **Proxy:** `client/vite.config.js` proxies `/api` to `http://localhost:3001` in both `server.proxy` and `preview.proxy`.
-- **Server (`server/`):** Express 4, PostgreSQL 17 via `pg` and `DATABASE_URL` only, `bcryptjs` (not native `bcrypt`), `jsonwebtoken`, `multer`; `node --test` for tests. Routes → Middleware → Controllers → Services → Repositories → Database. Schema in `server/migrations/`; `npm run seed` is idempotent.
 
 ## 2. API Contract & Data Rules
 - **Contract-first:** `docs/api/` is the single source of truth. Call ONLY endpoints documented in `docs/api/`.
@@ -53,3 +53,13 @@
 - **NEVER** build SQL from strings or concatenation; use parameterized queries and allowlist sort/filter field names.
 - **NEVER** edit a test, the contract, or the seed to make a failing check pass; stop and report it instead.
 - **NEVER** add a package with an install script; `npm ci --ignore-scripts` must work.
+
+## 7. Verification commands
+
+- In `client/`, run `npm ci --ignore-scripts`, then
+  `npm run format:check`, `npm run lint`, and `npm run build`.
+- In `server/`, install dependencies and prepare the test database
+  using `HARNESS.md`, then run `npm test`.
+- From the repository root, run
+  `node tools/contract-check.mjs --base http://localhost:3001`
+  against a freshly seeded server as documented in `HARNESS.md`.
