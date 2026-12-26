@@ -421,6 +421,99 @@ describe('Integration (guarded by DATABASE_URL)', () => {
     assert.strictEqual(r.status, 403);
   }));
 
+  // ---------- Interview slots (C5: applicant-facing slot retrieval) ----------
+  it('Applicant can retrieve eligible slots for an OPEN campaign', guarded(async () => {
+    await ensureInitialized();
+    const r = await request('GET', '/api/campaigns/campaign_001/slots', null, studentAToken);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    assert.ok(Array.isArray(r.body.data), 'slots should be an array');
+    assert.ok(r.body.data.length > 0, 'OPEN campaign should have slots');
+    for (const slot of r.body.data) {
+      assert.equal(slot.campaignId, 'campaign_001', 'every slot must belong to the requested campaign');
+    }
+  }));
+
+  it('Slots from another campaign are not returned', guarded(async () => {
+    await ensureInitialized();
+    const r = await request('GET', '/api/campaigns/campaign_001/slots', null, studentAToken);
+    assert.strictEqual(r.status, 200);
+    const campaign001SlotIds = new Set(r.body.data.map((s) => s.id));
+
+    const r2 = await request('GET', '/api/campaigns/campaign_002/slots', null, studentAToken);
+    assert.strictEqual(r2.status, 200);
+    for (const slot of r2.body.data) {
+      assert.equal(slot.campaignId, 'campaign_002', 'slots must belong to their own campaign');
+      assert.ok(!campaign001SlotIds.has(slot.id), `slot ${slot.id} must not leak from campaign_001`);
+    }
+  }));
+
+  it('Executive can create and retrieve slots for a newly created campaign', guarded(async () => {
+    await ensureInitialized();
+
+    // Create a fresh DRAFT campaign
+    const created = await request('POST', '/api/campaigns', {
+      name: 'Slot test campaign',
+      clubName: 'CLB CNTT',
+      description: 'Slot test',
+      applicationStartDate: '2026-12-01T00:00:00+07:00',
+      applicationEndDate: '2026-12-15T23:59:59+07:00',
+      interviewDate: '2026-12-20',
+      instructions: 'Slot test',
+      positions: [{ name: 'Test Role', department: 'Test', quota: 2, description: 'd', requirements: 'r' }],
+    }, execToken);
+    assert.strictEqual(created.status, 201, JSON.stringify(created.body));
+    const campaignId = created.body.data.id;
+
+    // Add slots while DRAFT
+    const addSlots = await request('POST', `/api/campaigns/${campaignId}/slots`, {
+      slots: [{ startTime: '2026-12-20T09:00:00+07:00', endTime: '2026-12-20T09:20:00+07:00' }],
+    }, execToken);
+    assert.strictEqual(addSlots.status, 201, JSON.stringify(addSlots.body));
+    assert.strictEqual(addSlots.body.data.length, 1);
+    assert.equal(addSlots.body.data[0].campaignId, campaignId);
+
+    // Retrieve as Executive
+    const getExec = await request('GET', `/api/campaigns/${campaignId}/slots`, null, execToken);
+    assert.strictEqual(getExec.status, 200);
+    assert.strictEqual(getExec.body.data.length, 1);
+
+    // Open the campaign so applicants can see slots
+    const opened = await request('POST', `/api/campaigns/${campaignId}/open`, null, execToken);
+    assert.strictEqual(opened.status, 200);
+
+    // Retrieve as Applicant
+    const getApp = await request('GET', `/api/campaigns/${campaignId}/slots`, null, studentAToken);
+    assert.strictEqual(getApp.status, 200);
+    assert.strictEqual(getApp.body.data.length, 1);
+    assert.equal(getApp.body.data[0].campaignId, campaignId);
+  }));
+
+  it('Submitting an application persists the selected slot correctly', guarded(async () => {
+    await ensureInitialized();
+
+    // Use campaign_001 which already has slots and is OPEN in the seed
+    // studentB has not applied to campaign_001/position_001 yet
+    const fields = {
+      ...baseFields,
+      campaignId: 'campaign_001',
+      positionId: 'position_001',
+      studentId: '24120103',
+      fullName: 'Lê Thu Hà',
+      email: 'studentb@clubflow.test',
+      availabilitySlotIds: JSON.stringify(['slot_001', 'slot_003']),
+    };
+    const cv = new Blob([makePdfBuffer()], { type: 'application/pdf' });
+    const r = await request('POST', '/api/applications', formWith(fields, cv), studentBToken, true);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+    assert.strictEqual(r.body.success, true);
+    assert.ok(r.body.data.id);
+
+    // Verify the application was stored with the selected slots
+    const detail = await request('GET', `/api/applications/${r.body.data.id}`, null, studentBToken);
+    assert.strictEqual(detail.status, 200);
+    assert.deepEqual(detail.body.data.availabilitySlotIds, ['slot_001', 'slot_003']);
+  }));
+
   // ---------- S5 real PDF with a dangerous name is stored under a safe name ----------
   it('S5 real PDF named ../../index.js is stored under a safe name', guarded(async () => {
     const fields = {

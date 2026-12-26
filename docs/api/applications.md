@@ -600,6 +600,8 @@ Content-Type: application/json
       "email": "studenta@clubflow.test",
       "positionId": "position_001",
       "positionName": "Content Creator",
+      "campaignId": "campaign_001",
+      "campaignName": "Tuyển thành viên CLB Công nghệ thông tin 2026",
       "status": "SHORTLISTED",
       "submittedAt": "2026-10-18T09:15:00+07:00"
     }

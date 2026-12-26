@@ -1,18 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { apiRequest } from '../api/client.js';
-import { EmptyState, ErrorState, LoadingState } from '../components/DataStates.jsx';
-import { AppLayout } from '../components/AppLayout.jsx';
-import './exec.css';
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { apiRequest } from "../api/client.js";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../components/DataStates.jsx";
+import { AppLayout } from "../components/AppLayout.jsx";
+import "./exec.css";
 
 // The API returns TIMESTAMPTZ values as UTC ISO strings. The form edits
 // Vietnam wall-clock times, so convert instead of slicing the UTC hour.
 function toTime(iso) {
-  if (!iso) return '09:00';
-  return new Date(iso).toLocaleTimeString('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
+  if (!iso) return "09:00";
+  return new Date(iso).toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
     hour12: false,
   });
 }
@@ -38,8 +42,8 @@ export function ExecInterviewSetupPage() {
     try {
       const [campRes, intRes, roomsRes] = await Promise.all([
         apiRequest(`/campaigns/${campaignId}`),
-        apiRequest('/interviewers?page=1&limit=100'),
-        apiRequest('/rooms'),
+        apiRequest("/interviewers?page=1&limit=100"),
+        apiRequest("/rooms"),
       ]);
 
       const camp = campRes.data;
@@ -49,7 +53,7 @@ export function ExecInterviewSetupPage() {
       const availEntries = await Promise.all(
         intList.map(async (person) => {
           const res = await apiRequest(
-            `/interviewers/${person.id}/availability?campaignId=${campaignId}`
+            `/interviewers/${person.id}/availability?campaignId=${campaignId}`,
           );
           const list = Array.isArray(res.data) ? res.data : [];
           return [
@@ -59,12 +63,14 @@ export function ExecInterviewSetupPage() {
               end: toTime(s.endTime),
             })),
           ];
-        })
+        }),
       );
 
       const posInit = {};
       for (const person of intList) {
-        const match = (person.assignments || []).find((a) => a.campaignId === campaignId);
+        const match = (person.assignments || []).find(
+          (a) => a.campaignId === campaignId,
+        );
         posInit[person.id] = match ? [...match.positionIds] : [];
       }
 
@@ -74,7 +80,7 @@ export function ExecInterviewSetupPage() {
       setPositionMap(posInit);
       setAvailabilityMap(Object.fromEntries(availEntries));
     } catch (err) {
-      setLoadError(err.message || 'Không thể tải dữ liệu thiết lập phỏng vấn.');
+      setLoadError(err.message || "Không thể tải dữ liệu thiết lập phỏng vấn.");
     } finally {
       setLoading(false);
     }
@@ -84,7 +90,8 @@ export function ExecInterviewSetupPage() {
     loadData();
   }, [loadData]);
 
-  const isLocked = campaign?.status === 'CONFIRMED' || campaign?.status === 'COMPLETED';
+  const isLocked =
+    campaign?.status === "CONFIRMED" || campaign?.status === "COMPLETED";
 
   function togglePosition(interviewerId, positionId) {
     setPositionMap((prev) => {
@@ -99,7 +106,10 @@ export function ExecInterviewSetupPage() {
   function addAvailabilityRow(interviewerId) {
     setAvailabilityMap((prev) => ({
       ...prev,
-      [interviewerId]: [...(prev[interviewerId] || []), { start: '09:00', end: '10:00' }],
+      [interviewerId]: [
+        ...(prev[interviewerId] || []),
+        { start: "09:00", end: "10:00" },
+      ],
     }));
   }
 
@@ -107,7 +117,7 @@ export function ExecInterviewSetupPage() {
     setAvailabilityMap((prev) => ({
       ...prev,
       [interviewerId]: (prev[interviewerId] || []).map((row, i) =>
-        i === idx ? { ...row, [field]: value } : row
+        i === idx ? { ...row, [field]: value } : row,
       ),
     }));
   }
@@ -125,7 +135,7 @@ export function ExecInterviewSetupPage() {
     for (const s of slots) {
       if (!s.start || !s.end || s.end <= s.start) {
         setBanner({
-          type: 'error',
+          type: "error",
           text: `Khung giờ của ${person.fullName} không hợp lệ (giờ kết thúc phải sau giờ bắt đầu).`,
         });
         return;
@@ -135,7 +145,7 @@ export function ExecInterviewSetupPage() {
     setSavingId(person.id);
     try {
       await apiRequest(`/interviewers/${person.id}/positions`, {
-        method: 'PUT',
+        method: "PUT",
         body: {
           campaignId,
           positionIds: positionMap[person.id] || [],
@@ -143,7 +153,7 @@ export function ExecInterviewSetupPage() {
       });
 
       await apiRequest(`/interviewers/${person.id}/availability`, {
-        method: 'PUT',
+        method: "PUT",
         body: {
           campaignId,
           slots: slots.map((s) => ({
@@ -154,18 +164,31 @@ export function ExecInterviewSetupPage() {
       });
 
       setBanner({
-        type: 'success',
+        type: "success",
         text: `Đã lưu phân công và lịch rảnh cho ${person.fullName}.`,
       });
     } catch (err) {
-      setBanner({ type: 'error', text: err.message || 'Không thể lưu thiết lập người phỏng vấn.' });
+      setBanner({
+        type: "error",
+        text: err.message || "Không thể lưu thiết lập người phỏng vấn.",
+      });
     } finally {
       setSavingId(null);
     }
   }
 
-  if (loading) return <AppLayout><LoadingState message="Đang tải danh sách người phỏng vấn và phòng..." /></AppLayout>;
-  if (loadError) return <AppLayout><ErrorState message={loadError} onRetry={loadData} /></AppLayout>;
+  if (loading)
+    return (
+      <AppLayout>
+        <LoadingState message="Đang tải danh sách người phỏng vấn và phòng..." />
+      </AppLayout>
+    );
+  if (loadError)
+    return (
+      <AppLayout>
+        <ErrorState message={loadError} onRetry={loadData} />
+      </AppLayout>
+    );
 
   return (
     <AppLayout>
@@ -173,11 +196,15 @@ export function ExecInterviewSetupPage() {
         <div>
           <h1>Thiết lập phỏng vấn</h1>
           <p className="page-subtitle">
-            {campaign?.name} · Ngày phỏng vấn: <strong>{campaign?.interviewDate}</strong>
+            {campaign?.name} · Ngày phỏng vấn:{" "}
+            <strong>{campaign?.interviewDate}</strong>
           </p>
         </div>
         <div className="page-actions">
-          <Link to={`/exec/campaigns/${campaignId}/edit`} className="btn btn-outline">
+          <Link
+            to={`/exec/campaigns/${campaignId}/edit`}
+            className="btn btn-outline"
+          >
             Quay lại chiến dịch
           </Link>
           <Link to="/exec/applications" className="btn btn-primary">
@@ -188,14 +215,15 @@ export function ExecInterviewSetupPage() {
 
       {isLocked && (
         <div className="banner banner-warn" role="status">
-          Lịch phỏng vấn đã được xác nhận ({campaign.status}). Không thể thay đổi phân công hay lịch rảnh.
+          Lịch phỏng vấn đã được xác nhận ({campaign.status}). Không thể thay
+          đổi phân công hay lịch rảnh.
         </div>
       )}
 
       {banner && (
         <div
-          className={`banner ${banner.type === 'error' ? 'banner-error' : 'banner-success'}`}
-          role={banner.type === 'error' ? 'alert' : 'status'}
+          className={`banner ${banner.type === "error" ? "banner-error" : "banner-success"}`}
+          role={banner.type === "error" ? "alert" : "status"}
         >
           {banner.text}
         </div>
@@ -205,10 +233,14 @@ export function ExecInterviewSetupPage() {
         <h2>01 · Phòng phỏng vấn và thời lượng</h2>
         <p className="field-hint">
           Thời lượng mỗi lượt và phòng sử dụng được chọn khi tạo lịch ở bước
-          “Lịch phỏng vấn”. Trang này chỉ phân công người phỏng vấn và khung giờ rảnh.
+          “Lịch phỏng vấn”. Trang này chỉ phân công người phỏng vấn và khung giờ
+          rảnh.
         </p>
         {rooms.length === 0 ? (
-          <EmptyState title="Không có phòng" message="Chưa có phòng phỏng vấn nào trong hệ thống." />
+          <EmptyState
+            title="Không có phòng"
+            message="Chưa có phòng phỏng vấn nào trong hệ thống."
+          />
         ) : (
           <ul>
             {rooms.map((room) => (
@@ -237,13 +269,17 @@ export function ExecInterviewSetupPage() {
               <article
                 key={person.id}
                 className="panel"
-                style={{ marginBottom: 'var(--space-4)' }}
+                style={{ marginBottom: "var(--space-4)" }}
               >
                 <h3>
-                  {person.fullName} · <span className="field-hint">{person.email}</span>
+                  {person.fullName} ·{" "}
+                  <span className="field-hint">{person.email}</span>
                 </h3>
 
-                <div className="field" style={{ marginBottom: 'var(--space-4)' }}>
+                <div
+                  className="field"
+                  style={{ marginBottom: "var(--space-4)" }}
+                >
                   <span style={{ fontWeight: 600 }}>Vị trí phụ trách</span>
                   <div className="checkbox-list">
                     {(campaign?.positions || []).map((pos) => (
@@ -262,7 +298,10 @@ export function ExecInterviewSetupPage() {
                   </div>
                 </div>
 
-                <div className="field" style={{ marginBottom: 'var(--space-4)' }}>
+                <div
+                  className="field"
+                  style={{ marginBottom: "var(--space-4)" }}
+                >
                   <span style={{ fontWeight: 600 }}>
                     Khung giờ rảnh ngày {campaign?.interviewDate}
                   </span>
@@ -272,26 +311,40 @@ export function ExecInterviewSetupPage() {
                     availRows.map((slot, idx) => (
                       <div className="slot-row" key={`${person.id}-${idx}`}>
                         <div className="field">
-                          <label htmlFor={`avail-start-${person.id}-${idx}`}>Từ giờ</label>
+                          <label htmlFor={`avail-start-${person.id}-${idx}`}>
+                            Từ giờ
+                          </label>
                           <input
                             id={`avail-start-${person.id}-${idx}`}
                             type="time"
                             value={slot.start}
                             disabled={isLocked || isSaving}
                             onChange={(e) =>
-                              updateAvailabilityRow(person.id, idx, 'start', e.target.value)
+                              updateAvailabilityRow(
+                                person.id,
+                                idx,
+                                "start",
+                                e.target.value,
+                              )
                             }
                           />
                         </div>
                         <div className="field">
-                          <label htmlFor={`avail-end-${person.id}-${idx}`}>Đến giờ</label>
+                          <label htmlFor={`avail-end-${person.id}-${idx}`}>
+                            Đến giờ
+                          </label>
                           <input
                             id={`avail-end-${person.id}-${idx}`}
                             type="time"
                             value={slot.end}
                             disabled={isLocked || isSaving}
                             onChange={(e) =>
-                              updateAvailabilityRow(person.id, idx, 'end', e.target.value)
+                              updateAvailabilityRow(
+                                person.id,
+                                idx,
+                                "end",
+                                e.target.value,
+                              )
                             }
                           />
                         </div>
@@ -300,7 +353,9 @@ export function ExecInterviewSetupPage() {
                             type="button"
                             className="btn btn-outline"
                             disabled={isSaving}
-                            onClick={() => removeAvailabilityRow(person.id, idx)}
+                            onClick={() =>
+                              removeAvailabilityRow(person.id, idx)
+                            }
                           >
                             Xóa
                           </button>
@@ -326,7 +381,7 @@ export function ExecInterviewSetupPage() {
                       disabled={isSaving}
                       onClick={() => saveInterviewer(person)}
                     >
-                      {isSaving ? 'Đang lưu...' : 'Lưu thiết lập'}
+                      {isSaving ? "Đang lưu..." : "Lưu thiết lập"}
                     </button>
                   </div>
                 )}

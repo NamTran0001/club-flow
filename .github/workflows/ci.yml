@@ -70,6 +70,14 @@ jobs:
         working-directory: client
         run: npm ci --ignore-scripts
 
+      - name: Check client formatting
+        working-directory: client
+        run: npm run format:check
+
+      - name: Lint client source
+        working-directory: client
+        run: npm run lint
+
       - name: Build client
         working-directory: client
         run: npm run build

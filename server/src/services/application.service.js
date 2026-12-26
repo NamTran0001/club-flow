@@ -441,6 +441,8 @@ export async function listApplicationsForReview({
       email: row.email,
       positionId: row.position_id,
       positionName: row.position_name || '',
+      campaignId: row.campaign_id,
+      campaignName: row.campaign_name,
       status: row.status,
       submittedAt: row.submitted_at instanceof Date ? row.submitted_at.toISOString() : row.submitted_at,
     })),

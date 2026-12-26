@@ -1,6 +1,10 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAuth } from './AuthContext.jsx';
-import { ForbiddenPage, SessionErrorPage, SessionLoadingPage } from '../pages/SessionPages.jsx';
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { useAuth } from "./AuthContext.jsx";
+import {
+  ForbiddenPage,
+  SessionErrorPage,
+  SessionLoadingPage,
+} from "../pages/SessionPages.jsx";
 
 /**
  * Waits for the session check, sends visitors to sign-in with their intended
@@ -10,11 +14,11 @@ export function ProtectedRoute({ roles, children }) {
   const { status, user, restoreError, retryRestore, logout } = useAuth();
   const location = useLocation();
 
-  if (status === 'loading') {
+  if (status === "loading") {
     return <SessionLoadingPage />;
   }
 
-  if (status === 'error') {
+  if (status === "error") {
     return (
       <SessionErrorPage
         message={restoreError}

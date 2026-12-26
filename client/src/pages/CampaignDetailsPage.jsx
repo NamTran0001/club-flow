@@ -1,18 +1,23 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ApiError } from '../api/client.js';
-import { getPublicCampaign, isPublicCampaign } from '../api/campaigns.js';
-import { AppLayout } from '../components/AppLayout.jsx';
-import { CampaignStatusBadge } from '../components/CampaignStatusBadge.jsx';
-import { usePageTitle } from '../hooks/usePageTitle.js';
-import { formatDate } from '../apply/format.js';
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ApiError } from "../api/client.js";
+import { getPublicCampaign, isPublicCampaign } from "../api/campaigns.js";
+import { AppLayout } from "../components/AppLayout.jsx";
+import { CampaignStatusBadge } from "../components/CampaignStatusBadge.jsx";
+import { usePageTitle } from "../hooks/usePageTitle.js";
+import { formatDate } from "../apply/format.js";
 
 function PositionCard({ campaign, position }) {
   return (
-    <article className="position-card" aria-labelledby={`position-${position.id}`}>
+    <article
+      className="position-card"
+      aria-labelledby={`position-${position.id}`}
+    >
       <div className="position-card-heading">
         <div>
-          {position.department ? <p className="eyebrow">{position.department}</p> : null}
+          {position.department ? (
+            <p className="eyebrow">{position.department}</p>
+          ) : null}
           <h3 id={`position-${position.id}`}>{position.name}</h3>
         </div>
         {position.quota !== undefined ? (
@@ -21,10 +26,12 @@ function PositionCard({ campaign, position }) {
       </div>
       {position.description ? <p>{position.description}</p> : null}
       {position.requirements ? (
-        <p><strong>Yêu cầu:</strong> {position.requirements}</p>
+        <p>
+          <strong>Yêu cầu:</strong> {position.requirements}
+        </p>
       ) : null}
 
-      {campaign.status === 'OPEN' ? (
+      {campaign.status === "OPEN" ? (
         <Link
           className="btn btn-primary"
           to={`/apply/${encodeURIComponent(campaign.id)}/${encodeURIComponent(position.id)}`}
@@ -32,7 +39,9 @@ function PositionCard({ campaign, position }) {
           Ứng tuyển vị trí này
         </Link>
       ) : (
-        <p className="muted position-unavailable">Chiến dịch hiện không nhận hồ sơ.</p>
+        <p className="muted position-unavailable">
+          Chiến dịch hiện không nhận hồ sơ.
+        </p>
       )}
     </article>
   );
@@ -41,18 +50,18 @@ function PositionCard({ campaign, position }) {
 export function CampaignDetailsPage() {
   const { campaignId } = useParams();
   const [campaign, setCampaign] = useState(null);
-  const [loadState, setLoadState] = useState('loading');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [loadState, setLoadState] = useState("loading");
+  const [errorMessage, setErrorMessage] = useState("");
   const [unavailable, setUnavailable] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
-  usePageTitle(campaign?.name || 'Chi tiết chiến dịch');
+  usePageTitle(campaign?.name || "Chi tiết chiến dịch");
 
   useEffect(() => {
     let active = true;
 
-    setLoadState('loading');
-    setErrorMessage('');
+    setLoadState("loading");
+    setErrorMessage("");
     setCampaign(null);
     setUnavailable(false);
 
@@ -63,24 +72,24 @@ export function CampaignDetailsPage() {
         if (!isPublicCampaign(nextCampaign)) {
           if (active) {
             setUnavailable(true);
-            setLoadState('unavailable');
+            setLoadState("unavailable");
           }
           return;
         }
         if (active) {
           setCampaign(nextCampaign);
-          setLoadState('ready');
+          setLoadState("ready");
         }
       } catch (error) {
         if (!active) return;
         setErrorMessage(
-          error instanceof ApiError && error.code === 'CAMPAIGN_NOT_FOUND'
-            ? 'Không tìm thấy chiến dịch này.'
-            : error instanceof ApiError && error.code === 'FORBIDDEN'
-              ? 'Chiến dịch này không hiển thị công khai.'
-              : error.message || 'Không thể tải thông tin chiến dịch.',
+          error instanceof ApiError && error.code === "CAMPAIGN_NOT_FOUND"
+            ? "Không tìm thấy chiến dịch này."
+            : error instanceof ApiError && error.code === "FORBIDDEN"
+              ? "Chiến dịch này không hiển thị công khai."
+              : error.message || "Không thể tải thông tin chiến dịch.",
         );
-        setLoadState('error');
+        setLoadState("error");
       }
     }
 
@@ -94,7 +103,7 @@ export function CampaignDetailsPage() {
     setRetryKey((current) => current + 1);
   }
 
-  if (loadState === 'loading') {
+  if (loadState === "loading") {
     return (
       <AppLayout>
         <section className="status-card" role="status" aria-live="polite">
@@ -106,20 +115,33 @@ export function CampaignDetailsPage() {
     );
   }
 
-  if (loadState === 'error' || loadState === 'unavailable') {
+  if (loadState === "error" || loadState === "unavailable") {
     return (
       <AppLayout>
-        <section className="status-card" aria-labelledby="campaign-detail-error-heading">
+        <section
+          className="status-card"
+          aria-labelledby="campaign-detail-error-heading"
+        >
           <p className="eyebrow">Chi tiết chiến dịch</p>
           <h1 id="campaign-detail-error-heading">
-            {unavailable ? 'Chiến dịch không hiển thị công khai' : 'Không thể tải chiến dịch'}
+            {unavailable
+              ? "Chiến dịch không hiển thị công khai"
+              : "Không thể tải chiến dịch"}
           </h1>
-          {errorMessage ? <div className="alert alert-error" role="alert">{errorMessage}</div> : null}
+          {errorMessage ? (
+            <div className="alert alert-error" role="alert">
+              {errorMessage}
+            </div>
+          ) : null}
           <div className="actions">
             {!unavailable ? (
-              <button className="btn btn-primary" type="button" onClick={retry}>Thử lại</button>
+              <button className="btn btn-primary" type="button" onClick={retry}>
+                Thử lại
+              </button>
             ) : null}
-            <Link className="btn btn-secondary" to="/">Quay lại danh sách chiến dịch</Link>
+            <Link className="btn btn-secondary" to="/">
+              Quay lại danh sách chiến dịch
+            </Link>
           </div>
         </section>
       </AppLayout>
@@ -136,16 +158,24 @@ export function CampaignDetailsPage() {
         <span aria-current="page">{campaign.name}</span>
       </nav>
 
-      <section className="campaign-detail-heading" aria-labelledby="campaign-detail-title">
+      <section
+        className="campaign-detail-heading"
+        aria-labelledby="campaign-detail-title"
+      >
         <p className="eyebrow">{campaign.clubName}</p>
         <div className="campaign-detail-title-row">
           <h1 id="campaign-detail-title">{campaign.name}</h1>
           <CampaignStatusBadge status={campaign.status} />
         </div>
-        {campaign.description ? <p className="campaign-detail-description">{campaign.description}</p> : null}
+        {campaign.description ? (
+          <p className="campaign-detail-description">{campaign.description}</p>
+        ) : null}
       </section>
 
-      <section className="campaign-detail-panel" aria-labelledby="campaign-overview-heading">
+      <section
+        className="campaign-detail-panel"
+        aria-labelledby="campaign-overview-heading"
+      >
         <h2 id="campaign-overview-heading">Thông tin chiến dịch</h2>
         <dl className="campaign-dates campaign-overview">
           {campaign.applicationStartDate ? (
@@ -175,7 +205,10 @@ export function CampaignDetailsPage() {
         ) : null}
       </section>
 
-      <section className="campaign-positions-section" aria-labelledby="campaign-positions-heading">
+      <section
+        className="campaign-positions-section"
+        aria-labelledby="campaign-positions-heading"
+      >
         <div className="campaign-section-heading">
           <div>
             <p className="eyebrow">Vị trí tuyển dụng</p>

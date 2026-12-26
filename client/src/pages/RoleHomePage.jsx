@@ -1,7 +1,7 @@
-import { AppLayout } from '../components/AppLayout.jsx';
-import { useAuth } from '../auth/AuthContext.jsx';
-import { ROLE_LABEL } from '../auth/roles.js';
-import { usePageTitle } from '../hooks/usePageTitle.js';
+import { AppLayout } from "../components/AppLayout.jsx";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { ROLE_LABEL } from "../auth/roles.js";
+import { usePageTitle } from "../hooks/usePageTitle.js";
 
 export function RoleHomePage({ title, step, description }) {
   const { user } = useAuth();
@@ -29,7 +29,9 @@ export function RoleHomePage({ title, step, description }) {
           <div>
             <dt>Vai trò</dt>
             <dd>
-              <span className="badge">{ROLE_LABEL[user.role] || user.role}</span>
+              <span className="badge">
+                {ROLE_LABEL[user.role] || user.role}
+              </span>
             </dd>
           </div>
           {user.studentId ? (
@@ -40,8 +42,9 @@ export function RoleHomePage({ title, step, description }) {
           ) : null}
         </dl>
         <p className="muted panel-note">
-          Đây là trang chính của vai trò. Màn hình nghiệp vụ cho bước này sẽ được triển khai
-          ở phần tiếp theo; thông tin trên được đọc từ API sau khi đăng nhập.
+          Đây là trang chính của vai trò. Màn hình nghiệp vụ cho bước này sẽ
+          được triển khai ở phần tiếp theo; thông tin trên được đọc từ API sau
+          khi đăng nhập.
         </p>
       </section>
     </AppLayout>

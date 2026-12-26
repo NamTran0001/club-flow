@@ -1,31 +1,33 @@
-import { useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AppLayout } from '../components/AppLayout.jsx';
-import { useAuth } from '../auth/AuthContext.jsx';
-import { homeForRole } from '../auth/roles.js';
-import { usePageTitle } from '../hooks/usePageTitle.js';
-import { SessionLoadingPage } from './SessionPages.jsx';
+import { useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { AppLayout } from "../components/AppLayout.jsx";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { homeForRole } from "../auth/roles.js";
+import { usePageTitle } from "../hooks/usePageTitle.js";
+import { SessionLoadingPage } from "./SessionPages.jsx";
 
 function pathFromState(state) {
   const from = state?.from;
-  if (!from || typeof from !== 'object' || typeof from.pathname !== 'string') {
+  if (!from || typeof from !== "object" || typeof from.pathname !== "string") {
     return null;
   }
-  if (from.pathname === '/sign-in') {
+  if (from.pathname === "/sign-in") {
     return null;
   }
-  return `${from.pathname}${from.search || ''}${from.hash || ''}`;
+  return `${from.pathname}${from.search || ""}${from.hash || ""}`;
 }
 
 export function SignInPage() {
   const { status, user, login } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  usePageTitle(status === 'loading' ? 'Đang kiểm tra phiên đăng nhập' : 'Đăng nhập');
+  usePageTitle(
+    status === "loading" ? "Đang kiểm tra phiên đăng nhập" : "Đăng nhập",
+  );
 
-  const [values, setValues] = useState({ email: '', password: '' });
+  const [values, setValues] = useState({ email: "", password: "" });
   const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState('');
+  const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const emailRef = useRef(null);
@@ -33,7 +35,7 @@ export function SignInPage() {
 
   const intendedPath = pathFromState(location.state);
 
-  if (status === 'loading') {
+  if (status === "loading") {
     return <SessionLoadingPage />;
   }
 
@@ -58,13 +60,13 @@ export function SignInPage() {
     const email = values.email.trim();
 
     if (!email) {
-      nextErrors.email = 'Vui lòng nhập email.';
+      nextErrors.email = "Vui lòng nhập email.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      nextErrors.email = 'Email không đúng định dạng.';
+      nextErrors.email = "Email không đúng định dạng.";
     }
 
     if (!values.password) {
-      nextErrors.password = 'Vui lòng nhập mật khẩu.';
+      nextErrors.password = "Vui lòng nhập mật khẩu.";
     }
 
     setFieldErrors(nextErrors);
@@ -82,7 +84,7 @@ export function SignInPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setFormError('');
+    setFormError("");
 
     if (submitting || !validate()) {
       return;
@@ -95,12 +97,12 @@ export function SignInPage() {
       navigate(intendedPath || homeForRole(nextUser.role), { replace: true });
     } catch (error) {
       const details = error.details;
-      if (error.status === 400 && details && typeof details === 'object') {
+      if (error.status === 400 && details && typeof details === "object") {
         const nextErrors = {};
-        if (typeof details.email === 'string') {
+        if (typeof details.email === "string") {
           nextErrors.email = details.email;
         }
-        if (typeof details.password === 'string') {
+        if (typeof details.password === "string") {
           nextErrors.password = details.password;
         }
         setFieldErrors(nextErrors);
@@ -111,7 +113,7 @@ export function SignInPage() {
         }
       }
 
-      setFormError(error.message || 'Đăng nhập thất bại. Vui lòng thử lại.');
+      setFormError(error.message || "Đăng nhập thất bại. Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }
@@ -124,8 +126,8 @@ export function SignInPage() {
           <p className="eyebrow">C2 · Đăng nhập</p>
           <h1 id="sign-in-heading">Đăng nhập ClubFlow</h1>
           <p className="muted">
-            Dùng tài khoản được cấp trước. ClubFlow không có đăng ký, khôi phục mật khẩu
-            hoặc đăng nhập bằng tài khoản trường.
+            Dùng tài khoản được cấp trước. ClubFlow không có đăng ký, khôi phục
+            mật khẩu hoặc đăng nhập bằng tài khoản trường.
           </p>
 
           {formError ? (
@@ -144,12 +146,14 @@ export function SignInPage() {
                 type="email"
                 autoComplete="email"
                 value={values.email}
-                onChange={(event) => updateField('email', event.target.value)}
+                onChange={(event) => updateField("email", event.target.value)}
                 aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                aria-describedby={fieldErrors.email ? "email-error" : undefined}
               />
               {fieldErrors.email ? (
-                <p className="field-error" id="email-error">{fieldErrors.email}</p>
+                <p className="field-error" id="email-error">
+                  {fieldErrors.email}
+                </p>
               ) : null}
             </div>
 
@@ -162,17 +166,27 @@ export function SignInPage() {
                 type="password"
                 autoComplete="current-password"
                 value={values.password}
-                onChange={(event) => updateField('password', event.target.value)}
+                onChange={(event) =>
+                  updateField("password", event.target.value)
+                }
                 aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+                aria-describedby={
+                  fieldErrors.password ? "password-error" : undefined
+                }
               />
               {fieldErrors.password ? (
-                <p className="field-error" id="password-error">{fieldErrors.password}</p>
+                <p className="field-error" id="password-error">
+                  {fieldErrors.password}
+                </p>
               ) : null}
             </div>
 
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={submitting}
+            >
+              {submitting ? "Đang đăng nhập…" : "Đăng nhập"}
             </button>
           </form>
         </section>
@@ -180,12 +194,13 @@ export function SignInPage() {
         <aside className="auth-help" aria-labelledby="demo-heading">
           <h2 id="demo-heading">Tài khoản demo</h2>
           <p>
-            Dùng một trong các tài khoản demo của môn học: Executive, Applicant và
-            Interviewer. Danh sách email và mật khẩu nằm trong <code>FRONTEND.md</code>.
+            Dùng một trong các tài khoản demo của môn học: Executive, Applicant
+            và Interviewer. Danh sách email và mật khẩu nằm trong{" "}
+            <code>FRONTEND.md</code>.
           </p>
           <p className="muted">
-            Mỗi vai trò chỉ thấy màn hình của mình. Sau khi đăng nhập, ClubFlow đưa bạn về
-            trang chính tương ứng hoặc trở lại trang bạn vừa mở.
+            Mỗi vai trò chỉ thấy màn hình của mình. Sau khi đăng nhập, ClubFlow
+            đưa bạn về trang chính tương ứng hoặc trở lại trang bạn vừa mở.
           </p>
         </aside>
       </div>

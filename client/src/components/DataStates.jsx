@@ -1,4 +1,4 @@
-export function LoadingState({ message = 'Đang tải dữ liệu...' }) {
+export function LoadingState({ message = "Đang tải dữ liệu..." }) {
   return (
     <div className="state-box state-loading" role="status" aria-live="polite">
       <span className="spinner" aria-hidden="true" />
@@ -8,8 +8,8 @@ export function LoadingState({ message = 'Đang tải dữ liệu...' }) {
 }
 
 export function ErrorState({
-  title = 'Không thể tải dữ liệu',
-  message = 'Đã xảy ra lỗi khi kết nối tới máy chủ.',
+  title = "Không thể tải dữ liệu",
+  message = "Đã xảy ra lỗi khi kết nối tới máy chủ.",
   onRetry,
 }) {
   return (
@@ -26,8 +26,8 @@ export function ErrorState({
 }
 
 export function EmptyState({
-  title = 'Chưa có dữ liệu',
-  message = 'Hiện tại chưa có mục nào để hiển thị.',
+  title = "Chưa có dữ liệu",
+  message = "Hiện tại chưa có mục nào để hiển thị.",
   action = null,
 }) {
   return (
