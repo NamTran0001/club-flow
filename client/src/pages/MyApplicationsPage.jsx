@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  getApplication,
   getApplicationResult,
   getMyApplications,
 } from "../api/applications.js";
@@ -40,7 +39,7 @@ function getPublishedResult(entry) {
   return { label: "Chưa công bố", className: "muted" };
 }
 
-export function InterviewSchedule({ interview }) {
+function InterviewSchedule({ interview }) {
   if (!interview) {
     return (
       <p className="muted application-note">Chưa có lịch phỏng vấn xác nhận.</p>
@@ -132,16 +131,6 @@ function ApplicationCard({ entry }) {
           </p>
         </section>
       ) : null}
-
-      <div className="application-card-actions">
-        <Link
-          to={`/my-applications/${application.id}`}
-          className="btn btn-outline"
-          aria-label="Xem chi tiết hồ sơ"
-        >
-          Xem hồ sơ
-        </Link>
-      </div>
     </article>
   );
 }

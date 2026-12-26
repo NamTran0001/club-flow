@@ -145,7 +145,7 @@ const CAMPAIGNS = [
     instructions: 'Nộp CV PDF tối đa 5 MB, thư động lực tối đa 300 từ và chọn khung giờ phỏng vấn.',
     status: 'OPEN',
     applicationStartDate: '2026-10-15T00:00:00+07:00',
-    applicationEndDate: '2028-01-30T23:59:59+07:00',
+    applicationEndDate: '2026-10-30T23:59:59+07:00',
     interviewDate: '2026-11-05',
     positions: [
       { id: 'position_001', department: 'Ban Nội dung', name: 'Content Creator', quota: 2, description: 'Viết nội dung và kế hoạch truyền thông.', requirements: 'Viết tiếng Việt rõ ràng.' },
@@ -161,7 +161,7 @@ const CAMPAIGNS = [
     instructions: 'Hồ sơ đã đóng.',
     status: 'CONFIRMED',
     applicationStartDate: '2025-10-01T00:00:00+07:00',
-    applicationEndDate: '2028-01-30T23:59:59+07:00',
+    applicationEndDate: '2025-10-20T23:59:59+07:00',
     interviewDate: '2025-11-05',
     positions: [
       { id: 'position_101', department: 'Ban Nội dung', name: 'Content Creator', quota: 1, description: 'Viết nội dung cho câu lạc bộ.', requirements: 'Viết tốt.' },
@@ -175,7 +175,7 @@ const CAMPAIGNS = [
     instructions: '',
     status: 'DRAFT',
     applicationStartDate: '2026-12-01T00:00:00+07:00',
-    applicationEndDate: '2028-01-30T23:59:59+07:00',
+    applicationEndDate: '2026-12-15T23:59:59+07:00',
     interviewDate: '2026-12-20',
     positions: [],
   },

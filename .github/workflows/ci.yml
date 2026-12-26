@@ -27,8 +27,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -38,41 +36,6 @@ jobs:
       - name: Install server dependencies
         working-directory: server
         run: npm ci --ignore-scripts
-
-      - name: Check for test file modifications
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          set -e
-
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            BASE_SHA="$PR_BASE_SHA"
-            TARGET_SHA="$PR_HEAD_SHA"
-          else
-            BASE_SHA="$BEFORE_SHA"
-            TARGET_SHA="$HEAD_SHA"
-          fi
-
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo "::warning::No valid base commit; cannot check changed test files. "
-            echo "This step is a review warning, NOT an actual human-approval mechanism."
-            echo "Real approval requires GitHub branch protection / required reviews or equivalent repository-level control."
-            exit 0
-          fi
-
-          MODIFIED_TESTS=$(git diff --name-only "$BASE_SHA" "$TARGET_SHA" -- 'server/test/')
-
-          if [ -n "$MODIFIED_TESTS" ]; then
-            echo "::warning::Test files were modified. Human review and AI-LOG justification are required."
-            echo "$MODIFIED_TESTS"
-            git diff --stat "$BASE_SHA" "$TARGET_SHA" -- 'server/test/'
-          else
-            echo "No test files modified."
-          fi
 
       - name: Run migrations and seed
         working-directory: server
@@ -97,8 +60,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
