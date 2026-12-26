@@ -376,9 +376,17 @@ function nextId(prefix, existing) {
 }
 
 async function clearTables(client) {
-  // Use TRUNCATE ... CASCADE to safely clear all tables respecting
-  // foreign key constraints, regardless of current data state.
-  await client.query('TRUNCATE TABLE interviews, schedules, interviewer_availability, interviewer_positions, applications, slots, positions, campaigns, users, rooms CASCADE');
+  // Dependency-safe delete order.
+  await client.query('DELETE FROM interviews');
+  await client.query('DELETE FROM schedules');
+  await client.query('DELETE FROM interviewer_availability');
+  await client.query('DELETE FROM interviewer_positions');
+  await client.query('DELETE FROM applications');
+  await client.query('DELETE FROM slots');
+  await client.query('DELETE FROM positions');
+  await client.query('DELETE FROM campaigns');
+  await client.query('DELETE FROM users');
+  await client.query('DELETE FROM rooms');
 }
 
 async function main() {
