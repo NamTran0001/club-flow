@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import {
   getNotifications,
   markNotificationRead,
@@ -78,11 +77,6 @@ export function ApplicantNotifications() {
                     timeZone: "Asia/Ho_Chi_Minh",
                   })}{" "}
                   ·{" "}
-                  <Link
-                    to={`#application-${encodeURIComponent(item.applicationId)}`}
-                  >
-                    Xem hồ sơ
-                  </Link>
                 </p>
                 {!item.read && (
                   <button
