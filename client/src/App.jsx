@@ -14,6 +14,7 @@ import { InterviewerInterviewsPage } from "./pages/InterviewerInterviewsPage.jsx
 import { ExecCampaignPage } from "./pages/ExecCampaignPage.jsx";
 import { ExecInterviewSetupPage } from "./pages/ExecInterviewSetupPage.jsx";
 import { ExecApplicationsPage } from "./pages/ExecApplicationsPage.jsx";
+import { ApplicationDetailPage } from "./pages/ApplicationDetailPage.jsx";
 
 export default function App() {
   return (
@@ -29,6 +30,10 @@ export default function App() {
           element={<ApplicationSubmissionPage />}
         />
         <Route path="/my-applications" element={<MyApplicationsPage />} />
+        <Route
+          path="/my-applications/:applicationId"
+          element={<ApplicationDetailPage />}
+        />
       </Route>
 
       <Route element={<ProtectedRoute roles={[ROLES.EXECUTIVE]} />}>

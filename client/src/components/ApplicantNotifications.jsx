@@ -78,9 +78,7 @@ export function ApplicantNotifications() {
                     timeZone: "Asia/Ho_Chi_Minh",
                   })}{" "}
                   ·{" "}
-                  <Link
-                    to={`#application-${encodeURIComponent(item.applicationId)}`}
-                  >
+                  <Link to={`/my-applications/${item.applicationId}`}>
                     Xem hồ sơ
                   </Link>
                 </p>

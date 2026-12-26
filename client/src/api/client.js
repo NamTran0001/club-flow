@@ -108,6 +108,11 @@ export async function apiRequest(path, options = {}) {
   const isErrorEnvelope =
     payload && typeof payload === "object" && payload.success === false;
 
+  // 304 Not Modified: return the cached payload instead of throwing
+  if (response.status === 304) {
+    return payload;
+  }
+
   if (!response.ok || isErrorEnvelope) {
     const apiError =
       payload && typeof payload === "object" ? payload.error : null;
